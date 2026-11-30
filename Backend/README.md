@@ -8,15 +8,21 @@
 ## Spuštění
 
 ### 1. Databáze
-Stačí jedna z možností:
+Pro spuštění celého projektu použijte Compose z kořenové složky repozitáře:
+
+```sh
+docker compose up --build
+```
+
+Tím se spustí databáze, backend i frontend. Pokud chcete spustit pouze databázi pro lokální běh backendu, použijte Compose v této složce:
 
 | Možnost | Postup |
 |---|---|
-| Docker (doporučeno) | Ve složce projektu spustit `docker compose up -d` |
+| Docker | `docker compose up -d` |
 | Vlastní MySQL | Server na portu `3307`, uživatel `root`, heslo `root` |
 
 ### 2. JWT secret
-Min. 32 znaků, bez něj aplikace nenastartuje. Stačí jedna z možností:
+Min. 32 bajtů, bez něj aplikace nenastartuje. Při spuštění celého stacku přes kořenový Compose nastavte `JWT_SECRET` společně s `MYSQL_ROOT_PASSWORD` v kořenovém `.env` souboru. Při samostatném běhu backendu stačí jedna z možností:
 
 | Možnost | Postup |
 |---|---|
