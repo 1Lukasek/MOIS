@@ -22,7 +22,9 @@ docker compose up --build
 - Backend API: http://localhost:8080
 - MySQL: `localhost:3307` (uživatel `root`, heslo z `MYSQL_ROOT_PASSWORD` v `.env`)
 
-Compose spustí MySQL, počká na její healthcheck, poté spustí Spring Boot backend a frontend obsluhovaný přes Nginx. Cesty `/api/...` z frontendu Nginx předává backendu. Databázová data zůstávají v pojmenovaném volume i po `docker compose down`; jejich odstranění vyžaduje `docker compose down -v`.
+Compose spustí MySQL, lokální překladač LibreTranslate, Spring Boot backend a frontend obsluhovaný přes Nginx. Backend počká na healthcheck databáze i překladače. Cesty `/api/...` z frontendu Nginx předává backendu. Databázová data i stažené překladové modely zůstávají v pojmenovaných volumes i po `docker compose down`; jejich odstranění vyžaduje `docker compose down -v`.
+
+Ve frontendu se lze zaregistrovat nebo přihlásit. Potraviny se vyhledávají přes Open Food Facts a zobrazují se s českým názvem, pokud je dostupný; jinak ho překládá lokální LibreTranslate. Nutriční detaily se při prvním použití uloží do databáze; jídla se ukládají k účtu a konkrétnímu dni. Nutriční hodnoty porce se počítají z údajů potraviny na 100 g.
 
 # Linky
 Figma návrh:

@@ -28,6 +28,9 @@ public class Food {
     @Column(nullable = false)
     private String name;
 
+    @Column(nullable = false)
+    private boolean nameTranslated;
+
     private String brand;
 
     private String quantity;

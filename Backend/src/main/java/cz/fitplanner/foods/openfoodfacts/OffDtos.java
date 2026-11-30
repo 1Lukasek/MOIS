@@ -9,13 +9,25 @@ public final class OffDtos {
     private OffDtos() {
     }
 
-    public record SearchResponse(List<ProductDto> hits, int page,
-                                 @JsonProperty("page_count") int pageCount) {
+    public record SearchResponse(List<ProductSearchHit> hits, int page,
+                                 @JsonProperty("page_count") int pageCount,
+                                 long count) {
+    }
+
+    public record ProductSearchHit(String code,
+                                   @JsonProperty("product_name") String name,
+                                   @JsonProperty("product_name_cs") String nameCs,
+                                   List<String> brands,
+                                   String quantity) {
+    }
+
+    public record ProductResponse(int status, ProductDto product) {
     }
 
     public record ProductDto(String code,
                              @JsonProperty("product_name") String name,
-                             List<String> brands,
+                             @JsonProperty("product_name_cs") String nameCs,
+                             String brands,
                              String quantity,
                              @JsonProperty("allergens_tags") List<String> allergens,
                              @JsonProperty("unique_scans_n") Integer scans,

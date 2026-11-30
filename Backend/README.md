@@ -39,4 +39,10 @@ Náhodný secret:
 ### 3. Aplikace
 - spustit `FitPlannerApplication`
 
-Při prvním spuštění se stáhne katalog cviků (Wger) a potravin (Open Food Facts).
+Při prvním spuštění se stáhne katalog cviků (Wger). Potraviny se hledají přes Open Food Facts a detail se uloží do místní databáze při prvním použití. LibreTranslate v Compose překládá názvy potravin do češtiny; modely se po prvním stažení uchovají v Docker volume.
+
+### Jídelníček a potraviny
+- `GET /api/foods?q=...` hledá přes Open Food Facts Search API s preferencí češtiny a angličtiny; názvy bez české lokalizace překládá lokální LibreTranslate. Kvůli limitu Open Food Facts se hledání odesílá až po potvrzení dotazu.
+- `GET /api/foods/{code}` načte nutriční detail z produktového API Open Food Facts, použije český název, pokud existuje, jinak ho přeloží lokální LibreTranslate a uloží do databáze. Nutriční hodnoty potraviny jsou na 100 g.
+- `GET /api/meals?date=YYYY-MM-DD`, `POST /api/meals` a `DELETE /api/meals/{id}` spravují porce přihlášeného uživatele. Starší uložené názvy se překládají při prvním načtení jídelníčku. API vyžaduje bearer token z registrace nebo přihlášení.
+- Každá položka jídelníčku odkazuje na potravinu z katalogu; backend počítá energii a makroživiny podle zadaného množství v gramech.

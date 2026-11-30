@@ -1,4 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import AuthScreen from "./AuthScreen";
+import {
+  ApiError,
+  createMeal as createMealRequest,
+  deleteMeal as deleteMealRequest,
+  getFood,
+  getMeals,
+  searchFoods,
+  type AuthSession,
+  type Food,
+  type FoodSearchResult,
+  type MealEntry,
+  type MealType,
+} from "./api";
 
 type IconName =
   | "activity"
@@ -111,28 +125,54 @@ function Button({
   className = "",
   onClick,
   type = "button",
+  disabled = false,
 }: {
   children: React.ReactNode;
   className?: string;
   onClick?: () => void;
   type?: "button" | "submit";
+  disabled?: boolean;
 }) {
   return (
-    <button className={className} onClick={onClick} type={type}>
+    <button className={className} disabled={disabled} onClick={onClick} type={type}>
       {children}
     </button>
   );
 }
 
-const week = [
-  { day: "PO", date: 14 },
-  { day: "ÚT", date: 15 },
-  { day: "ST", date: 16 },
-  { day: "ČT", date: 17 },
-  { day: "PÁ", date: 18 },
-  { day: "SO", date: 19 },
-  { day: "NE", date: 20 },
-];
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function currentWeek() {
+  const today = new Date();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + index);
+    return {
+      day: new Intl.DateTimeFormat("cs-CZ", { weekday: "short" })
+        .format(date)
+        .replace(/\.$/, "")
+        .toLocaleUpperCase("cs-CZ"),
+      date: date.getDate(),
+      isoDate: localDateString(date),
+    };
+  });
+}
+
+const week = currentWeek();
+const today = localDateString(new Date());
+const mealTypeLabels: Record<MealType, string> = {
+  BREAKFAST: "Snídaně",
+  SNACK: "Svačina",
+  LUNCH: "Oběd",
+  DINNER: "Večeře",
+};
 
 const exercises = [
   { name: "Bench press", sets: "4 série", reps: "8 opakování", weight: "80 kg" },
@@ -228,54 +268,6 @@ const exerciseLibrary = Array.from(
       .map((exercise) => [exercise.name, exercise]),
   ).values(),
 );
-
-type Meal = {
-  id: string;
-  name: string;
-  detail: string;
-  kcal: number;
-  time: string;
-  protein: number;
-  carbs: number;
-  fat: number;
-  ingredients: string[];
-  description: string;
-};
-
-const meals: Meal[] = [
-  { id: "oats", name: "Snídaně", detail: "Ovesná kaše s borůvkami", kcal: 520, time: "07:30", protein: 24, carbs: 68, fat: 16, ingredients: ["80 g ovesných vloček", "250 ml mléka", "100 g borůvek", "20 g arašídového másla"], description: "Vyvážená snídaně s pomalými sacharidy, vlákninou a kvalitním zdrojem bílkovin." },
-  { id: "chicken-bowl", name: "Oběd", detail: "Kuřecí bowl s rýží", kcal: 680, time: "12:30", protein: 52, carbs: 75, fat: 18, ingredients: ["160 g kuřecích prsou", "100 g basmati rýže", "150 g zeleniny", "10 ml olivového oleje"], description: "Kompletní hlavní jídlo s vysokým obsahem bílkovin vhodné pro regeneraci po tréninku." },
-  { id: "yogurt", name: "Svačina", detail: "Řecký jogurt a ořechy", kcal: 310, time: "16:00", protein: 20, carbs: 28, fat: 13, ingredients: ["200 g řeckého jogurtu", "20 g vlašských ořechů", "10 g medu"], description: "Rychlá svačina kombinující bílkoviny, zdravé tuky a přirozeně sladkou chuť." },
-  { id: "salmon", name: "Večeře", detail: "Losos, brambory a zelenina", kcal: 640, time: "19:30", protein: 46, carbs: 54, fat: 26, ingredients: ["170 g lososa", "250 g brambor", "150 g brokolice", "bylinky a citron"], description: "Výživná večeře bohatá na omega-3 mastné kyseliny a kvalitní bílkoviny." },
-];
-
-const alternateMeals: Meal[] = [
-  { id: "eggs", name: "Snídaně", detail: "Vejce, avokádo a žitný chléb", kcal: 490, time: "07:30", protein: 27, carbs: 42, fat: 24, ingredients: ["3 vejce", "70 g avokáda", "2 krajíce žitného chleba", "rajčata"], description: "Sytá slaná snídaně s kvalitními tuky a dostatkem bílkovin." },
-  { id: "turkey", name: "Oběd", detail: "Krůtí maso s kuskusem", kcal: 650, time: "12:30", protein: 49, carbs: 72, fat: 17, ingredients: ["170 g krůtího masa", "100 g kuskusu", "paprika a cuketa", "olivový olej"], description: "Lehký oběd s libovým masem a snadno stravitelnou přílohou." },
-  { id: "banana", name: "Svačina", detail: "Banánový protein shake", kcal: 340, time: "16:00", protein: 31, carbs: 43, fat: 6, ingredients: ["1 banán", "30 g syrovátkového proteinu", "250 ml mléka", "skořice"], description: "Praktická svačina před nebo po tréninku pro rychlé doplnění energie." },
-  { id: "pasta", name: "Večeře", detail: "Celozrnné těstoviny s tuňákem", kcal: 610, time: "19:30", protein: 43, carbs: 78, fat: 14, ingredients: ["100 g celozrnných těstovin", "120 g tuňáka", "rajčatová omáčka", "rukola"], description: "Jednoduchá večeře s komplexními sacharidy a libovým zdrojem bílkovin." },
-];
-
-const initialMealsByDay: Record<number, Meal[]> = {
-  14: [alternateMeals[0], alternateMeals[1], meals[2], alternateMeals[3]],
-  15: [meals[0], meals[1], alternateMeals[2], meals[3]],
-  16: meals,
-  17: [alternateMeals[0], meals[1], meals[2], alternateMeals[3]],
-  18: [meals[0], alternateMeals[1], alternateMeals[2], meals[3]],
-  19: [alternateMeals[0], alternateMeals[1], meals[2]],
-  20: [meals[0], meals[1], alternateMeals[3]],
-};
-
-const foodDatabase = [
-  { name: "Kuřecí prsa", kcal: 165, protein: 31, carbs: 0, fat: 4, unit: "100 g" },
-  { name: "Losos", kcal: 208, protein: 20, carbs: 0, fat: 13, unit: "100 g" },
-  { name: "Basmati rýže", kcal: 350, protein: 8, carbs: 77, fat: 1, unit: "100 g" },
-  { name: "Ovesné vločky", kcal: 370, protein: 13, carbs: 60, fat: 7, unit: "100 g" },
-  { name: "Řecký jogurt", kcal: 120, protein: 9, carbs: 4, fat: 7, unit: "100 g" },
-  { name: "Banán", kcal: 89, protein: 1, carbs: 23, fat: 0, unit: "100 g" },
-  { name: "Vejce", kcal: 78, protein: 6, carbs: 1, fat: 5, unit: "1 kus" },
-  { name: "Avokádo", kcal: 160, protein: 2, carbs: 9, fat: 15, unit: "100 g" },
-];
 
 type Page = "dashboard" | "workouts" | "meals" | "stats" | "ai" | "settings";
 
@@ -576,7 +568,33 @@ const darkThemeClasses = [
   "[&_.line-chart]:bg-[repeating-linear-gradient(to_bottom,#433c4e_0_1px,transparent_1px_63px)]!",
 ].join(" ");
 
+const authStorageKey = "fitplanner-session";
+
+function readAuthSession(): AuthSession | null {
+  try {
+    const stored = localStorage.getItem(authStorageKey);
+    if (!stored) return null;
+    const session: unknown = JSON.parse(stored);
+    if (
+      typeof session !== "object" ||
+      session === null ||
+      !("token" in session) ||
+      typeof session.token !== "string" ||
+      !("expiresAt" in session) ||
+      typeof session.expiresAt !== "string" ||
+      new Date(session.expiresAt).getTime() <= Date.now()
+    ) {
+      localStorage.removeItem(authStorageKey);
+      return null;
+    }
+    return { token: session.token, expiresAt: session.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
 function App() {
+  const [authSession, setAuthSession] = useState<AuthSession | null>(readAuthSession);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("fitplanner-theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
@@ -597,7 +615,7 @@ function App() {
   }
   const [activePage, setActivePage] = useState<Page>("dashboard");
   const [settingsTab, setSettingsTab] = useState("profile");
-  const [selectedDay, setSelectedDay] = useState(16);
+  const [selectedDay, setSelectedDay] = useState(today);
   const [completed, setCompleted] = useState<number[]>([0]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aiText, setAiText] = useState("");
@@ -610,19 +628,127 @@ function App() {
   const [newWorkoutDay, setNewWorkoutDay] = useState("SO");
   const [newWorkoutFocus, setNewWorkoutFocus] = useState("");
   const [libraryQuery, setLibraryQuery] = useState("");
-  const [mealsByDay, setMealsByDay] = useState<Record<number, Meal[]>>(initialMealsByDay);
-  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+  const [mealEntries, setMealEntries] = useState<MealEntry[]>([]);
+  const [mealLoading, setMealLoading] = useState(false);
+  const [mealSubmitting, setMealSubmitting] = useState(false);
+  const [mealError, setMealError] = useState("");
+  const [selectedMeal, setSelectedMeal] = useState<MealEntry | null>(null);
   const [addMealOpen, setAddMealOpen] = useState(false);
   const [foodDatabaseOpen, setFoodDatabaseOpen] = useState(false);
   const [foodQuery, setFoodQuery] = useState("");
-  const [newMealName, setNewMealName] = useState("Svačina");
-  const [newMealDetail, setNewMealDetail] = useState("");
+  const [submittedFoodQuery, setSubmittedFoodQuery] = useState("");
+  const [foodSearchRevision, setFoodSearchRevision] = useState(0);
+  const [foods, setFoods] = useState<FoodSearchResult[]>([]);
+  const [foodLoading, setFoodLoading] = useState(false);
+  const [foodError, setFoodError] = useState("");
+  const [selectedFood, setSelectedFood] = useState<Food | null>(null);
+  const [selectedFoodResult, setSelectedFoodResult] = useState<FoodSearchResult | null>(null);
+  const [foodDetailLoading, setFoodDetailLoading] = useState(false);
+  const [newMealType, setNewMealType] = useState<MealType>("SNACK");
   const [newMealTime, setNewMealTime] = useState("15:00");
-  const [newMealKcal, setNewMealKcal] = useState("350");
+  const [newMealAmount, setNewMealAmount] = useState("100");
   const dateLabel = useMemo(
-    () => week.find((item) => item.date === selectedDay)?.day ?? "ST",
+    () => week.find((item) => item.isoDate === selectedDay)?.day ?? "",
     [selectedDay],
   );
+  const dayMeals = mealEntries;
+  const dayNutrition = useMemo(
+    () =>
+      dayMeals.reduce(
+        (totals, meal) => ({
+          kcal: totals.kcal + meal.kcal,
+          protein: totals.protein + meal.proteinG,
+          carbs: totals.carbs + meal.carbsG,
+          fat: totals.fat + meal.fatG,
+        }),
+        { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+      ),
+    [dayMeals],
+  );
+  const selectedDateLabel = new Intl.DateTimeFormat("cs-CZ", {
+    day: "numeric",
+    month: "long",
+  })
+    .format(new Date(`${selectedDay}T12:00:00`))
+    .toLocaleUpperCase("cs-CZ");
+
+  useEffect(() => {
+    if (!authSession) {
+      setMealEntries([]);
+      return;
+    }
+
+    let cancelled = false;
+    setMealLoading(true);
+    setMealError("");
+    setMealEntries([]);
+    getMeals(authSession.token, selectedDay)
+      .then((entries) => {
+        if (!cancelled) setMealEntries(entries);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setMealError(cause instanceof Error ? cause.message : "Jídelníček se nepodařilo načíst.");
+      })
+      .finally(() => {
+        if (!cancelled) setMealLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession, selectedDay]);
+
+  useEffect(() => {
+    if (!foodDatabaseOpen || !authSession) return;
+
+    let cancelled = false;
+    setFoodLoading(true);
+    setFoodError("");
+    searchFoods(authSession.token, submittedFoodQuery)
+      .then((result) => {
+        if (!cancelled) setFoods(result);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setFoodError(cause instanceof Error ? cause.message : "Potraviny se nepodařilo načíst.");
+      })
+      .finally(() => {
+        if (!cancelled) setFoodLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession, foodDatabaseOpen, foodSearchRevision, submittedFoodQuery]);
+
+  function signOut() {
+    try {
+      localStorage.removeItem(authStorageKey);
+    } catch {
+      setMealError("Relaci se nepodařilo odstranit z úložiště prohlížeče.");
+    }
+    setAuthSession(null);
+    setSelectedMeal(null);
+    setMealEntries([]);
+  }
+
+  function acceptSession(session: AuthSession) {
+    try {
+      localStorage.setItem(authStorageKey, JSON.stringify(session));
+    } catch {
+      setMealError("Přihlášení platí pouze do zavření této stránky; relaci nelze uložit.");
+    }
+    setAuthSession(session);
+  }
 
   function toggleExercise(index: number) {
     setCompleted((current) =>
@@ -657,39 +783,88 @@ function App() {
     setSelectedWorkout(workout);
   }
 
-  function openAddMeal(food?: (typeof foodDatabase)[number]) {
-    if (food) {
-      setNewMealDetail(food.name);
-      setNewMealKcal(String(food.kcal));
-    }
-    setFoodDatabaseOpen(false);
-    setAddMealOpen(true);
+  function openFoodSearch() {
+    setFoodQuery("");
+    setSubmittedFoodQuery("");
+    setFoodSearchRevision((revision) => revision + 1);
+    setFoods([]);
+    setFoodError("");
+    setFoodDatabaseOpen(true);
   }
 
-  function createMeal() {
-    if (!newMealDetail.trim()) return;
-    const kcal = Math.max(0, Number(newMealKcal) || 0);
-    const meal: Meal = {
-      id: `custom-${Date.now()}`,
-      name: newMealName,
-      detail: newMealDetail.trim(),
-      kcal,
-      time: newMealTime,
-      protein: Math.round(kcal * 0.075),
-      carbs: Math.round(kcal * 0.1),
-      fat: Math.round(kcal * 0.03),
-      ingredients: [newMealDetail.trim()],
-      description: "Vlastní jídlo přidané do tvého denního jídelníčku.",
-    };
-    setMealsByDay((current) => ({
-      ...current,
-      [selectedDay]: [...(current[selectedDay] ?? []), meal].sort((a, b) => a.time.localeCompare(b.time)),
-    }));
-    setNewMealDetail("");
-    setNewMealKcal("350");
-    setAddMealOpen(false);
-    setSelectedMeal(meal);
+  function openAddMeal(food: FoodSearchResult) {
+    if (!authSession) return;
+    setSelectedFoodResult(food);
+    setSelectedFood(null);
+    setNewMealAmount("100");
+    setMealError("");
+    setFoodDatabaseOpen(false);
+    setAddMealOpen(true);
+    setFoodDetailLoading(true);
+    getFood(authSession.token, food.code)
+      .then(setSelectedFood)
+      .catch((cause: unknown) => {
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+        } else {
+          setMealError(cause instanceof Error ? cause.message : "Nutriční údaje se nepodařilo načíst.");
+        }
+      })
+      .finally(() => setFoodDetailLoading(false));
   }
+
+  async function createMeal() {
+    if (!authSession || !selectedFood) return;
+    const amountGrams = Number(newMealAmount);
+    if (!Number.isFinite(amountGrams) || amountGrams < 1 || amountGrams > 5000) {
+      setMealError("Množství musí být od 1 do 5 000 g.");
+      return;
+    }
+
+    setMealSubmitting(true);
+    setMealError("");
+    try {
+      const entry = await createMealRequest(authSession.token, {
+        date: selectedDay,
+        mealType: newMealType,
+        time: newMealTime,
+        foodCode: selectedFood.code,
+        amountGrams,
+      });
+      setMealEntries((current) =>
+        [...current, entry].sort((a, b) => a.time.localeCompare(b.time)),
+      );
+      setSelectedMeal(entry);
+      setSelectedFood(null);
+      setAddMealOpen(false);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        signOut();
+      } else {
+        setMealError(cause instanceof Error ? cause.message : "Jídlo se nepodařilo uložit.");
+      }
+    } finally {
+      setMealSubmitting(false);
+    }
+  }
+
+  async function removeMeal(mealId: number) {
+    if (!authSession) return;
+    setMealError("");
+    try {
+      await deleteMealRequest(authSession.token, mealId);
+      setMealEntries((current) => current.filter((entry) => entry.id !== mealId));
+      setSelectedMeal(null);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        signOut();
+      } else {
+        setMealError(cause instanceof Error ? cause.message : "Jídlo se nepodařilo odebrat.");
+      }
+    }
+  }
+
+  if (!authSession) return <AuthScreen onAuthenticated={acceptSession} />;
 
   return (
     <div className={`app-shell overflow-x-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-violet-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-violet-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-violet-500 ${theme === "dark" ? darkThemeClasses : ""}`}>
@@ -710,9 +885,9 @@ function App() {
           <Button className={`nav-item ${activePage === "settings" ? "active" : ""}`} onClick={() => setActivePage("settings")}><Icon name="settings" />Nastavení</Button>
           <div className="profile-mini">
             <span className="avatar">JN</span>
-            <span><strong>Jan Novák</strong><small>Nabírání svalů</small></span>
-            <Icon name="chevron" size={17} />
+            <span><strong>FitPlanner účet</strong><small>Jídelníček se ukládá</small></span>
           </div>
+          <Button className="nav-item" onClick={signOut}>Odhlásit se</Button>
         </div>
       </aside>
 
@@ -734,13 +909,13 @@ function App() {
           <Button className="week-arrow"><Icon name="arrow" size={17} /></Button>
           {week.map((item) => (
             <Button
-              className={`day-button ${selectedDay === item.date ? "selected" : ""}`}
-              key={item.date}
-              onClick={() => setSelectedDay(item.date)}
+              className={`day-button ${selectedDay === item.isoDate ? "selected" : ""}`}
+              key={item.isoDate}
+              onClick={() => { setSelectedDay(item.isoDate); setSelectedMeal(null); }}
             >
               <span>{item.day}</span>
               <strong>{item.date}</strong>
-              {[14, 16, 18].includes(item.date) && <i />}
+              {item.isoDate === today && <i />}
             </Button>
           ))}
           <Button className="week-arrow next"><Icon name="arrow" size={17} /></Button>
@@ -803,23 +978,26 @@ function App() {
                 <Button className="more-button">•••</Button>
               </div>
               <div className="calorie-summary">
-                <div className="calorie-ring"><span><strong>1 720</strong><small>z 2 600 kcal</small></span></div>
+                <div className="calorie-ring" style={{ background: `conic-gradient(#8c5cf6 0 ${Math.min(100, dayNutrition.kcal / 2600 * 100)}%, #ede8f5 ${Math.min(100, dayNutrition.kcal / 2600 * 100)}% 100%)` }}>
+                  <span><strong>{Math.round(dayNutrition.kcal).toLocaleString("cs-CZ")}</strong><small>z 2 600 kcal</small></span>
+                </div>
                 <div className="macro-list">
-                  <div><span><i className="protein" />Bílkoviny</span><strong>108 <small>/ 160 g</small></strong></div>
-                  <div><span><i className="carbs" />Sacharidy</span><strong>184 <small>/ 300 g</small></strong></div>
-                  <div><span><i className="fats" />Tuky</span><strong>52 <small>/ 75 g</small></strong></div>
+                  <div><span><i className="protein" />Bílkoviny</span><strong>{Math.round(dayNutrition.protein)} <small>/ 160 g</small></strong></div>
+                  <div><span><i className="carbs" />Sacharidy</span><strong>{Math.round(dayNutrition.carbs)} <small>/ 300 g</small></strong></div>
+                  <div><span><i className="fats" />Tuky</span><strong>{Math.round(dayNutrition.fat)} <small>/ 75 g</small></strong></div>
                 </div>
               </div>
               <div className="meal-list">
-                {meals.map((meal, index) => (
-                  <div className="meal-row" key={meal.name}>
+                {dayMeals.slice(0, 4).map((meal, index) => (
+                  <div className="meal-row" key={meal.id}>
                     <span className={`meal-icon meal-${index}`}><Icon name="food" size={17} /></span>
-                    <div><strong>{meal.name}</strong><small>{meal.detail}</small></div>
+                    <div><strong>{mealTypeLabels[meal.mealType]}</strong><small>{meal.foodName} · {meal.amountGrams} g</small></div>
                     <span><strong>{meal.kcal} kcal</strong><small>{meal.time}</small></span>
                   </div>
                 ))}
+                {!dayMeals.length && <p className="no-food-results">Na tento den zatím nemáš naplánovaná jídla.</p>}
               </div>
-              <Button className="outline-button"><Icon name="plus" size={17} /> Přidat jídlo</Button>
+              <Button className="outline-button" onClick={() => { setActivePage("meals"); openFoodSearch(); }}><Icon name="plus" size={17} /> Přidat jídlo</Button>
             </article>
           </div>
         </section>
@@ -953,7 +1131,7 @@ function App() {
               <div>
                 <div className="week-strip compact-week" aria-label="Výběr dne jídelníčku">
                   {week.map((item) => (
-                    <Button className={`day-button ${selectedDay === item.date ? "selected" : ""}`} key={item.date} onClick={() => { setSelectedDay(item.date); setSelectedMeal(null); }}>
+                    <Button className={`day-button ${selectedDay === item.isoDate ? "selected" : ""}`} key={item.isoDate} onClick={() => { setSelectedDay(item.isoDate); setSelectedMeal(null); }}>
                       <span>{item.day}</span><strong>{item.date}</strong>
                     </Button>
                   ))}
@@ -963,30 +1141,34 @@ function App() {
                     <Button className="back-button" onClick={() => setSelectedMeal(null)}><Icon name="arrow" size={16} /> Zpět na jídelníček</Button>
                     <div className="meal-detail-hero">
                       <span className="meal-detail-icon"><Icon name="food" size={25} /></span>
-                      <div><span className="section-label">{selectedMeal.time} · {selectedMeal.name.toUpperCase()}</span><h2>{selectedMeal.detail}</h2><p>{selectedMeal.description}</p></div>
-                      <strong>{selectedMeal.kcal} <small>kcal</small></strong>
+                      <div><span className="section-label">{selectedMeal.time} · {mealTypeLabels[selectedMeal.mealType].toLocaleUpperCase("cs-CZ")}</span><h2>{selectedMeal.foodName}</h2><p>{selectedMeal.brand || "Open Food Facts"} · porce {selectedMeal.amountGrams} g</p></div>
+                      <strong>{Math.round(selectedMeal.kcal)} <small>kcal</small></strong>
                     </div>
                     <div className="meal-nutrition-grid">
-                      {[["Bílkoviny", selectedMeal.protein, "protein"], ["Sacharidy", selectedMeal.carbs, "carbs"], ["Tuky", selectedMeal.fat, "fats"]].map((macro) => (
-                        <div key={macro[0]}><i className={String(macro[2])} /><span>{macro[0]}</span><strong>{macro[1]} g</strong></div>
+                      {[["Bílkoviny", selectedMeal.proteinG, "protein"], ["Sacharidy", selectedMeal.carbsG, "carbs"], ["Tuky", selectedMeal.fatG, "fats"]].map((macro) => (
+                        <div key={macro[0]}><i className={String(macro[2])} /><span>{macro[0]}</span><strong>{Number(macro[1]).toFixed(1)} g</strong></div>
                       ))}
                     </div>
-                    <div className="ingredient-section"><span className="section-label">SLOŽENÍ JÍDLA</span><h3>Ingredience</h3><div>{selectedMeal.ingredients.map((ingredient) => <span key={ingredient}><Icon name="check" size={14} />{ingredient}</span>)}</div></div>
+                    <div className="ingredient-section"><span className="section-label">SLOŽENÍ JÍDLA</span><h3>Ingredience</h3><div><span><Icon name="check" size={14} />{selectedMeal.amountGrams} g {selectedMeal.foodName}</span></div></div>
+                    <Button className="outline-small mt-5" onClick={() => removeMeal(selectedMeal.id)}>Odebrat z jídelníčku</Button>
                   </article>
                 ) : (
                   <article className="panel daily-meals">
                     <div className="panel-heading">
-                      <div><span className="section-label">{dateLabel} {selectedDay}. ŘÍJNA</span><h2>{selectedDay === 16 ? "Dnešní jídla" : "Naplánovaná jídla"}</h2></div>
-                      <Button className="accent-button" onClick={() => openAddMeal()}><Icon name="plus" size={16} /> Přidat jídlo</Button>
+                      <div><span className="section-label">{dateLabel} {selectedDateLabel}</span><h2>{selectedDay === today ? "Dnešní jídla" : "Naplánovaná jídla"}</h2></div>
+                      <Button className="accent-button" onClick={openFoodSearch}><Icon name="plus" size={16} /> Přidat jídlo</Button>
                     </div>
-                    {(mealsByDay[selectedDay] ?? []).map((meal, index) => (
+                    {mealError && <p className="no-food-results text-red-700" role="alert">{mealError}</p>}
+                    {mealLoading && <p className="no-food-results" role="status">Načítám jídelníček…</p>}
+                    {!mealLoading && dayMeals.map((meal, index) => (
                       <Button className="meal-detail-row meal-detail-button" key={meal.id} onClick={() => setSelectedMeal(meal)}>
                         <span className={`meal-icon meal-${index % 4}`}><Icon name="food" /></span>
-                        <span className="meal-main"><span>{meal.time} · {meal.name}</span><strong>{meal.detail}</strong><small>{meal.ingredients.join(", ")}</small></span>
-                        <span className="meal-macros"><strong>{meal.kcal} kcal</strong><small>B {meal.protein} g · S {meal.carbs} g · T {meal.fat} g</small></span>
+                        <span className="meal-main"><span>{meal.time} · {mealTypeLabels[meal.mealType]}</span><strong>{meal.foodName}</strong><small>{meal.amountGrams} g{meal.brand ? ` · ${meal.brand}` : ""}</small></span>
+                        <span className="meal-macros"><strong>{Math.round(meal.kcal)} kcal</strong><small>B {meal.proteinG} g · S {meal.carbsG} g · T {meal.fatG} g</small></span>
                         <span className="row-arrow"><Icon name="arrow" size={17} /></span>
                       </Button>
                     ))}
+                    {!mealLoading && !dayMeals.length && !mealError && <p className="no-food-results">Na tento den zatím nemáš naplánovaná jídla.</p>}
                   </article>
                 )}
               </div>
@@ -994,18 +1176,18 @@ function App() {
                 <article className="panel goal-card">
                   <span className="section-label">DENNÍ CÍL</span><h2>2 600 kcal</h2>
                   <div className="goal-progress"><i /></div>
-                  <div className="goal-numbers"><span><strong>{(mealsByDay[selectedDay] ?? []).reduce((sum, meal) => sum + meal.kcal, 0)}</strong> naplánováno</span><span><strong>{Math.max(0, 2600 - (mealsByDay[selectedDay] ?? []).reduce((sum, meal) => sum + meal.kcal, 0))}</strong> zbývá</span></div>
+                  <div className="goal-numbers"><span><strong>{Math.round(dayNutrition.kcal)}</strong> naplánováno</span><span><strong>{Math.max(0, Math.round(2600 - dayNutrition.kcal))}</strong> zbývá</span></div>
                   {[
-                    ["Bílkoviny", (mealsByDay[selectedDay] ?? []).reduce((sum, meal) => sum + meal.protein, 0), 160, "protein"],
-                    ["Sacharidy", (mealsByDay[selectedDay] ?? []).reduce((sum, meal) => sum + meal.carbs, 0), 300, "carbs"],
-                    ["Tuky", (mealsByDay[selectedDay] ?? []).reduce((sum, meal) => sum + meal.fat, 0), 75, "fats"],
-                  ].map((macro) => <div className="macro-progress" key={macro[0]}><span>{macro[0]}<strong>{macro[1]} / {macro[2]} g</strong></span><div><i className={String(macro[3])} data-width={Math.min(100, Math.round(Number(macro[1]) / Number(macro[2]) * 100)) >= 68 ? "69%" : "61%"} /></div></div>)}
+                    ["Bílkoviny", dayNutrition.protein, 160, "protein"],
+                    ["Sacharidy", dayNutrition.carbs, 300, "carbs"],
+                    ["Tuky", dayNutrition.fat, 75, "fats"],
+                  ].map((macro) => <div className="macro-progress" key={macro[0]}><span>{macro[0]}<strong>{Number(macro[1]).toFixed(1)} / {macro[2]} g</strong></span><div><i className={String(macro[3])} style={{ width: `${Math.min(100, Number(macro[1]) / Number(macro[2]) * 100)}%` }} /></div></div>)}
                 </article>
                 <article className="panel food-search-card">
                   <span className="metric-icon orange"><Icon name="search" /></span>
                   <h3>Databáze potravin</h3>
                   <p>Vyhledej potravinu a přidej ji do jídelníčku včetně nutričních hodnot.</p>
-                  <Button className="outline-button" onClick={() => setFoodDatabaseOpen(true)}><Icon name="search" size={16} /> Vyhledat potravinu</Button>
+                  <Button className="outline-button" onClick={openFoodSearch}><Icon name="search" size={16} /> Vyhledat potravinu</Button>
                   <small>Data poskytuje OpenFoodFacts</small>
                 </article>
               </aside>
@@ -1164,15 +1346,22 @@ function App() {
       {addMealOpen && (
         <div className="modal-overlay" onClick={() => setAddMealOpen(false)}>
           <form className="workout-modal" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); createMeal(); }}>
-            <div className="modal-head"><div><span className="section-label">{dateLabel} {selectedDay}. ŘÍJNA</span><h2>Přidat jídlo</h2></div><Button className="close-button" onClick={() => setAddMealOpen(false)}>×</Button></div>
-            <p className="modal-description">Přidej vlastní jídlo do vybraného dne. Orientační makra dopočítáme automaticky.</p>
+            <div className="modal-head"><div><span className="section-label">{dateLabel} {selectedDateLabel}</span><h2>Přidat jídlo</h2></div><Button className="close-button" onClick={() => { setAddMealOpen(false); setSelectedFood(null); }}>×</Button></div>
+            <p className="modal-description">Nutriční hodnoty se vypočítají z databáze potravin podle zadané velikosti porce.</p>
             <div className="modal-field-row meal-form-row">
-              <label className="modal-field"><span>Typ jídla</span><select onChange={(event) => setNewMealName(event.target.value)} value={newMealName}><option>Snídaně</option><option>Svačina</option><option>Oběd</option><option>Večeře</option></select></label>
+              <label className="modal-field"><span>Typ jídla</span><select onChange={(event) => setNewMealType(event.target.value as MealType)} value={newMealType}><option value="BREAKFAST">Snídaně</option><option value="SNACK">Svačina</option><option value="LUNCH">Oběd</option><option value="DINNER">Večeře</option></select></label>
               <label className="modal-field"><span>Čas</span><input onChange={(event) => setNewMealTime(event.target.value)} type="time" value={newMealTime} /></label>
             </div>
-            <label className="modal-field meal-name-field"><span>Název jídla nebo potraviny</span><input autoFocus onChange={(event) => setNewMealDetail(event.target.value)} placeholder="Např. Tvaroh s ovocem" required value={newMealDetail} /></label>
-            <label className="modal-field meal-name-field"><span>Energetická hodnota</span><input min="0" onChange={(event) => setNewMealKcal(event.target.value)} type="number" value={newMealKcal} /></label>
-            <div className="modal-actions"><Button className="outline-small" onClick={() => setAddMealOpen(false)}>Zrušit</Button><Button className="accent-button" type="submit"><Icon name="plus" size={16} /> Přidat do jídelníčku</Button></div>
+            <div className="modal-field meal-name-field"><span>Potravina</span><strong>{selectedFoodResult?.name}</strong>
+              {foodDetailLoading
+                ? <small>Načítám nutriční údaje…</small>
+                : selectedFood
+                  ? <small>{selectedFood.brand || "Open Food Facts"} · na 100 g: {selectedFood.kcal} kcal, B {selectedFood.proteinG} g, S {selectedFood.carbsG} g, T {selectedFood.fatG} g</small>
+                  : <small>Nutriční údaje nejsou dostupné.</small>}
+            </div>
+            <label className="modal-field meal-name-field"><span>Velikost porce (g)</span><input autoFocus min="1" max="5000" onChange={(event) => setNewMealAmount(event.target.value)} required step="0.1" type="number" value={newMealAmount} /></label>
+            {mealError && <p className="no-food-results text-red-700" role="alert">{mealError}</p>}
+            <div className="modal-actions"><Button className="outline-small" onClick={() => { setAddMealOpen(false); setSelectedFood(null); setSelectedFoodResult(null); }}>Zrušit</Button><Button className="accent-button" disabled={mealSubmitting || foodDetailLoading || !selectedFood} type="submit">{mealSubmitting ? "Ukládám…" : <><Icon name="plus" size={16} /> Přidat do jídelníčku</>}</Button></div>
           </form>
         </div>
       )}
@@ -1181,17 +1370,23 @@ function App() {
         <div className="modal-overlay" onClick={() => setFoodDatabaseOpen(false)}>
           <div className="workout-modal food-database-modal" onClick={(event) => event.stopPropagation()}>
             <div className="modal-head"><div><span className="section-label">NUTRIČNÍ HODNOTY</span><h2>Databáze potravin</h2></div><Button className="close-button" onClick={() => setFoodDatabaseOpen(false)}>×</Button></div>
-            <label className="database-search"><Icon name="search" size={18} /><input autoFocus aria-label="Hledat v databázi potravin" onChange={(event) => setFoodQuery(event.target.value)} placeholder="Hledat potravinu…" value={foodQuery} /></label>
+            <form className="database-search" onSubmit={(event) => { event.preventDefault(); setSubmittedFoodQuery(foodQuery); setFoodSearchRevision((revision) => revision + 1); }}>
+              <Icon name="search" size={18} />
+              <input autoFocus aria-label="Hledat v databázi potravin" onChange={(event) => setFoodQuery(event.target.value)} placeholder="Hledat potravinu…" value={foodQuery} />
+              <Button className="food-add-button" disabled={foodLoading} type="submit">Hledat</Button>
+            </form>
             <div className="food-results">
-              {foodDatabase.filter((food) => food.name.toLocaleLowerCase("cs").includes(foodQuery.toLocaleLowerCase("cs"))).map((food) => (
-                <div className="food-result" key={food.name}>
+              {foodLoading && <div className="no-food-results" role="status">Hledám potraviny…</div>}
+              {foodError && <div className="no-food-results text-red-700" role="alert">{foodError}</div>}
+              {!foodLoading && !foodError && foods.map((food) => (
+                <div className="food-result" key={food.code}>
                   <span className="meal-icon"><Icon name="food" size={18} /></span>
-                  <div><strong>{food.name}</strong><small>{food.unit} · B {food.protein} g · S {food.carbs} g · T {food.fat} g</small></div>
-                  <span><strong>{food.kcal}</strong><small>kcal</small></span>
+                  <div><strong>{food.name}</strong><small>{food.brand || "Open Food Facts"}{food.quantity ? ` · ${food.quantity}` : ""}</small></div>
+                  <span><strong>OFF</strong><small>produkt</small></span>
                   <Button className="food-add-button" onClick={() => openAddMeal(food)}><Icon name="plus" size={15} /> Přidat</Button>
                 </div>
               ))}
-              {!foodDatabase.some((food) => food.name.toLocaleLowerCase("cs").includes(foodQuery.toLocaleLowerCase("cs"))) && <div className="no-food-results">Žádná potravina neodpovídá hledání.</div>}
+              {!foodLoading && !foodError && !foods.length && <div className="no-food-results">Žádná potravina neodpovídá hledání.</div>}
             </div>
           </div>
         </div>

@@ -31,6 +31,13 @@ public final class AllergenNames {
         return Set.copyOf(CS.values());
     }
 
+    static Optional<String> toTag(String czechName) {
+        return CS.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(czechName))
+                .map(entry -> "en:" + entry.getKey())
+                .findFirst();
+    }
+
     /** Czech name for a tag like "en:milk"; empty for non-English or unknown tags. */
     static Optional<String> toCzech(String tag) {
         if (tag == null || !tag.startsWith("en:")) {

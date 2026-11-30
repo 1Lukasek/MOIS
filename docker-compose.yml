@@ -23,6 +23,20 @@ services:
       timeout: 5s
       retries: 20
 
+  translator:
+    image: libretranslate/libretranslate:latest
+    environment:
+      LT_LOAD_ONLY: en,cs,de,pl,sk
+      LT_UPDATE_MODELS: "true"
+    volumes:
+      - libretranslate-models:/home/libretranslate/.local
+    healthcheck:
+      test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
+      interval: 10s
+      timeout: 4s
+      retries: 20
+      start_period: 2m
+
   backend:
     build:
       context: ./Backend
@@ -31,10 +45,13 @@ services:
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the root .env file}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file (minimum 32 bytes)}
+      FOOD_TRANSLATION_BASE_URL: http://translator:5000
     ports:
       - "8080:8080"
     depends_on:
       db:
+        condition: service_healthy
+      translator:
         condition: service_healthy
 
   frontend:
@@ -47,3 +64,4 @@ services:
 
 volumes:
   db-data:
+  libretranslate-models:

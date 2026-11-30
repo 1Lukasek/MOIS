@@ -4,17 +4,18 @@
 
 - `Backend/` is the Java 25 / Spring Boot REST API. Controllers expose endpoints under `/api/`; MySQL persistence uses Spring Data JPA.
 - `front/` is the React 19 + TypeScript frontend built with Vite 8 and Tailwind CSS 4.
-- The frontend is currently a UI prototype and does not yet call the backend API.
+- The frontend is a React prototype; its meal planner uses the authenticated backend API for Open Food Facts search, locally translated Czech food names, cached product details, and per-user meal entries.
 
 ## Run the full stack
 
-From the repository root, run `docker compose up --build`. This starts MySQL, the backend, and the static frontend served by Nginx:
+From the repository root, run `docker compose up --build`. This starts MySQL, the local LibreTranslate service, the backend, and the static frontend served by Nginx:
 
 - Frontend: `http://localhost:5173`
 - Backend: `http://localhost:8080`
 - MySQL from the host: `localhost:3307`
 
-Nginx proxies frontend requests under `/api/` to the backend container. The backend connects to the `db` service on port `3306`; local non-Docker runs keep using `localhost:3307`.
+Nginx proxies frontend requests under `/api/` to the backend container. The backend connects to the `db` service on port `3306` and uses the local LibreTranslate `translator` service for product names; local non-Docker runs keep using `localhost:3307` for MySQL and need to configure `FOOD_TRANSLATION_BASE_URL`.
+Register or sign in through the frontend before using the protected food and meal APIs. Search Open Food Facts explicitly (not as-you-type, to respect its rate limit); full product details are cached on first use. Nutrition is stored per 100 g; meal portions are calculated from the selected gram amount and persisted per account and date. The Vite dev/preview servers proxy `/api` to `http://localhost:8080` (override with `BACKEND_URL` if needed).
 
 Set `JWT_SECRET` (at least 32 bytes) and `MYSQL_ROOT_PASSWORD` in a root `.env` file before starting Compose. `.env` and `Backend/secrets.properties` must not be committed.
 
