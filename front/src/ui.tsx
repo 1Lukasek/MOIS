@@ -10,6 +10,7 @@ export type IconName =
   | "dumbbell"
   | "food"
   | "home"
+  | "lock"
   | "plus"
   | "search"
   | "settings"
@@ -59,6 +60,12 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       <>
         <path d="m3 11 9-8 9 8" />
         <path d="M5 10v10h14V10M9 20v-6h6v6" />
+      </>
+    ),
+    lock: (
+      <>
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
       </>
     ),
     plus: <path d="M12 5v14M5 12h14" />,

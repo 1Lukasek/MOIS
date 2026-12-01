@@ -160,6 +160,16 @@ export function useTrainingPlan(token: string | null, enabled: boolean, onUnauth
       setError("");
     },
 
+    /** Fetches the plan again, e.g. to see which workouts the ticks have locked. The server enforces the lock anyway, so a failed refresh keeps what is shown. */
+    async refresh() {
+      if (!token || !loaded) return;
+      try {
+        setPlan(await getPlan(token));
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 401) onUnauthorized();
+      }
+    },
+
     /** The new plan replaces the current one, which stays stored but is no longer shown. */
     create: (request: CreatePlanRequest) =>
       run("Plán se nepodařilo vytvořit.", (auth) => createPlan(auth, request)),

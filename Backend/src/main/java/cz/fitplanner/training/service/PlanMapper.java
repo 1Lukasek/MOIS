@@ -28,15 +28,17 @@ class PlanMapper {
 
     private final ExerciseService exerciseService;
     private final TemplateCatalog templates;
+    private final WorkoutLock lock;
 
     PlanResponse toResponse(TrainingPlan plan) {
         List<PlanDay> active = plan.activeDays();
         Set<Integer> ids = new HashSet<>();
         active.forEach(d -> d.activeExercises().forEach(e -> ids.add(e.getExerciseId())));
         Map<Integer, ExerciseSummary> catalog = exerciseService.summaries(ids);
+        Set<Long> ticked = lock.tickedThisWeek(plan.getUserId());
         List<DayResponse> days = active.stream()
                 .sorted(Comparator.comparingInt(PlanDay::getWeekday).thenComparingInt(PlanDay::getDayIndex))
-                .map(d -> toDay(d, catalog))
+                .map(d -> toDay(d, catalog, ticked))
                 .toList();
         return new PlanResponse(plan.getId(), sourceOf(plan), plan.getCreatedAt(), plan.getLevel(), plan.getGoal(),
                 plan.getDaysPerWeek(), plan.getWorkoutMinutes(), plan.getSetup(), setupTitle(plan), days);
@@ -52,13 +54,13 @@ class PlanMapper {
                 .orElse(plan.getSetup());
     }
 
-    private static DayResponse toDay(PlanDay day, Map<Integer, ExerciseSummary> catalog) {
+    private static DayResponse toDay(PlanDay day, Map<Integer, ExerciseSummary> catalog, Set<Long> ticked) {
         List<ExerciseItem> items = day.activeExercises().stream()
                 .sorted(Comparator.comparingInt(PlanExercise::getSortOrder))
                 .map(e -> toItem(e, catalog.get(e.getExerciseId())))
                 .toList();
         return new DayResponse(day.getId(), day.getDayIndex(), day.getWeekday(), day.getDayType(), titleOf(day),
-                day.getFocus(), day.getEstimatedMinutes(), items);
+                day.getFocus(), day.getEstimatedMinutes(), WorkoutLock.isLocked(day, ticked), items);
     }
 
     private static String titleOf(PlanDay day) {

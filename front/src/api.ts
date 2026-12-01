@@ -125,7 +125,7 @@ export type PlanExercise = {
   durationSeconds: number | null;
 };
 
-/** weekday is ISO (1 = Monday), several workouts can share one. type and focus are null unless set by the plan or user. */
+/** weekday is ISO (1 = Monday), one workout per day. type and focus are null unless set by the plan or user. locked = an exercise of it is ticked off this week, so it can't be changed until the ticks are taken back or the week ends. */
 export type PlanDay = {
   id: number;
   index: number;
@@ -134,6 +134,7 @@ export type PlanDay = {
   title: string;
   focus: string | null;
   estimatedMinutes: number;
+  locked: boolean;
   exercises: PlanExercise[];
 };
 

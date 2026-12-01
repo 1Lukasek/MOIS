@@ -30,9 +30,13 @@ public final class TrainingDtos {
                                Integer repsMin, Integer repsMax, int restSeconds, Integer durationSeconds) {
     }
 
-    /** weekday is ISO (1 = Monday). type is null for workouts added by the user, focus only set by the user. */
+    /**
+     * weekday is ISO (1 = Monday). type is null for workouts added by the user, focus only set by the user.
+     * locked = an exercise of it is ticked off this week: it can't be changed until the ticks are taken back or
+     * the week ends.
+     */
     public record DayResponse(long id, int index, int weekday, DayType type, String title, String focus,
-                              int estimatedMinutes, List<ExerciseItem> exercises) {
+                              int estimatedMinutes, boolean locked, List<ExerciseItem> exercises) {
     }
 
     /**

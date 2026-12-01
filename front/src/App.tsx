@@ -66,6 +66,8 @@ function currentWeek() {
 const week = currentWeek();
 const today = localDateString(new Date());
 const todayWeekday = ((new Date().getDay() + 6) % 7) + 1;
+const lockedPlanNote = "Tento týden máš odškrtnuté cviky: tréninky s odškrtnutím jsou zamčené a plán nejde nahradit ani smazat. Odemkneš je odebráním odškrtnutí na přehledu, jinak se odemknou v pondělí.";
+const lockedWorkoutNote = "Trénink má tento týden odškrtnuté cviky, proto je zamčený. Odškrtnutí odebereš na přehledu, jinak se trénink odemkne v pondělí.";
 const mealTypeLabels: Record<MealType, string> = {
   BREAKFAST: "Snídaně",
   SNACK: "Svačina",
@@ -84,6 +86,7 @@ type Workout = {
   weekday: number;
   minutes: number;
   sets: number;
+  locked: boolean;
   day: string;
   title: string;
   meta: string;
@@ -100,7 +103,8 @@ type PlanDialog =
   | { kind: "workout"; workout: Workout | null }
   | { kind: "delete-workout"; workout: Workout }
   | { kind: "add-exercise"; exercise: ExerciseSummary }
-  | { kind: "edit-exercise"; workout: Workout; exercise: WorkoutExercise };
+  | { kind: "edit-exercise"; workout: Workout; exercise: WorkoutExercise }
+  | { kind: "untick"; item: PlanExercise };
 
 /** Czech plural: 1 cvik, 2-4 cviky, 5 and more cviků. */
 function plural(count: number, one: string, few: string, many: string): string {
@@ -129,6 +133,7 @@ function toWorkouts(plan: TrainingPlan): Workout[] {
       title: day.title,
       minutes: day.estimatedMinutes,
       sets: day.exercises.reduce((total, exercise) => total + (exercise.role === "CARDIO" ? 0 : exercise.sets), 0),
+      locked: day.locked,
       meta: `${day.exercises.length} ${plural(day.exercises.length, "cvik", "cviky", "cviků")} · ${day.estimatedMinutes} min`,
       state: isToday ? "Dnes" : "Naplánováno",
       tone: isToday ? "today" : "",
@@ -527,6 +532,7 @@ function App() {
   const weekPlanned = dayProgress.progress?.weekPlanned ?? 0;
   const weekCompleted = dayProgress.progress?.weekCompleted ?? 0;
   const freeWeekdays = 7 - new Set(workouts.map((item) => item.weekday)).size;
+  const planLocked = workouts.some((item) => item.locked);
   const dashboardSubtitle = !training.loaded
     ? ""
     : !plan
@@ -534,6 +540,9 @@ function App() {
       : todayWorkout
         ? `Dnes tě čeká ${todayWorkout.title}.`
         : "Dnes máš volno.";
+  useEffect(() => {
+    if (activePage === "workouts") void training.refresh();
+  }, [activePage]);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryCategory, setLibraryCategory] = useState<number | null>(null);
@@ -880,6 +889,15 @@ function App() {
             if (await training.updateExercise(workout.id, exercise.item.id, prescription)) setDialog(null);
           }} />;
       }
+      case "untick": {
+        const target = dialog.item;
+        return <ConfirmModal title="Odebrat odškrtnutí" message={`Cvik „${target.name}“ bude znovu neodškrtnutý. Když odebereš odškrtnutí všech cviků tréninku, odemkne se pro úpravy.`}
+          confirmLabel="Odebrat odškrtnutí" busy={false} error="" onCancel={closeDialog}
+          onConfirm={() => {
+            void dayProgress.toggle(target.id, false);
+            setDialog(null);
+          }} />;
+      }
     }
   }
   function sendAiCommand() {
@@ -1071,6 +1089,7 @@ function App() {
                   <span><Icon name="activity" size={17} /> {doneCount} z {dayWorkout.exercises.length} hotovo</span>
                 </div>
                 {selectedDay > today && <p className="workout-note">Cviky půjde odškrtávat až v den tréninku.</p>}
+                {doneCount > 0 && <p className="workout-note">Trénink je tento týden zamčený pro úpravy. Odemkneš ho odebráním odškrtnutí.</p>}
                 {dayProgress.error && <p className="plan-error" role="alert">{dayProgress.error}</p>}
                 {dayWorkout.exercises.length ? (
                   <div className="exercise-list">
@@ -1078,7 +1097,7 @@ function App() {
                       const done = doneIds.has(exercise.item.id);
                       return (
                         <div className={`exercise-row ${done ? "done" : ""}`} key={exercise.item.id}>
-                          <button aria-label={`${done ? "Zrušit odškrtnutí" : "Odškrtnout"}: ${exercise.item.name}`} aria-pressed={done} className="check-button" disabled={selectedDay > today || !dayProgress.progress} onClick={() => void dayProgress.toggle(exercise.item.id, !done)} type="button">
+                          <button aria-label={`${done ? "Zrušit odškrtnutí" : "Odškrtnout"}: ${exercise.item.name}`} aria-pressed={done} className="check-button" disabled={selectedDay > today || !dayProgress.progress} onClick={() => { if (done) setDialog({ kind: "untick", item: exercise.item }); else void dayProgress.toggle(exercise.item.id, true); }} type="button">
                             {done && <Icon name="check" size={16} />}
                           </button>
                           <span className="exercise-number">{String(index + 1).padStart(2, "0")}</span>
@@ -1157,8 +1176,8 @@ function App() {
               </div>
               {workoutTab === "plan" && !selectedWorkout && plan && (
                 <div className="plan-actions">
-                  <Button className="outline-small" onClick={() => setDialog({ kind: "new-plan" })}>Nový plán</Button>
-                  <Button className="outline-small danger" onClick={() => setDialog({ kind: "delete-plan" })}>Smazat plán</Button>
+                  <Button className="outline-small" disabled={planLocked} title={planLocked ? "Plán je zamčený: tento týden má odškrtnuté cviky." : undefined} onClick={() => setDialog({ kind: "new-plan" })}>Nový plán</Button>
+                  <Button className="outline-small danger" disabled={planLocked} title={planLocked ? "Plán je zamčený: tento týden má odškrtnuté cviky." : undefined} onClick={() => setDialog({ kind: "delete-plan" })}>Smazat plán</Button>
                   <Button className="accent-button" disabled={freeWeekdays === 0} title={freeWeekdays === 0 ? "Každý den už má trénink." : undefined} onClick={() => setDialog({ kind: "workout", workout: null })}><Icon name="plus" size={17} /> Nový trénink</Button>
                 </div>
               )}
@@ -1187,11 +1206,12 @@ function App() {
                   <div className="panel-heading">
                     <div><span className="section-label">PRŮBĚH TRÉNINKU</span><h2>Seznam cviků</h2></div>
                     <div className="workout-actions">
-                      <Button className="accent-button" onClick={() => startPicking(selectedWorkout)}><Icon name="plus" size={16} /> Přidat cvik</Button>
-                      <Button className="outline-small" onClick={() => setDialog({ kind: "workout", workout: selectedWorkout })}>Upravit</Button>
-                      <Button className="outline-small danger" onClick={() => setDialog({ kind: "delete-workout", workout: selectedWorkout })}>Smazat trénink</Button>
+                      <Button className="accent-button" disabled={selectedWorkout.locked} onClick={() => startPicking(selectedWorkout)}><Icon name="plus" size={16} /> Přidat cvik</Button>
+                      <Button className="outline-small" disabled={selectedWorkout.locked} onClick={() => setDialog({ kind: "workout", workout: selectedWorkout })}>Upravit</Button>
+                      <Button className="outline-small danger" disabled={selectedWorkout.locked} onClick={() => setDialog({ kind: "delete-workout", workout: selectedWorkout })}>Smazat trénink</Button>
                     </div>
                   </div>
+                  {selectedWorkout.locked && <div className="pick-banner"><span><Icon name="lock" size={14} /> {lockedWorkoutNote}</span></div>}
                   {training.error && <p className="plan-error" role="alert">{training.error}</p>}
                   {selectedWorkout.exercises.length ? (
                     <div className="detail-exercise-list">
@@ -1206,10 +1226,10 @@ function App() {
                               {item.muscles.length > 0 && <p>{item.muscles.join(" · ")}</p>}
                               <div className="exercise-actions">
                                 <button className="row-action" onClick={() => toggleHowTo(item)} type="button">{openHowTo === item.id ? "Skrýt postup" : "Jak cvik provést"}</button>
-                                <button aria-label="Posunout výš" className="row-action" disabled={training.busy || index === 0} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "UP")} type="button">↑</button>
-                                <button aria-label="Posunout níž" className="row-action" disabled={training.busy || index === selectedWorkout.exercises.length - 1} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "DOWN")} type="button">↓</button>
-                                <button className="row-action" onClick={() => setDialog({ kind: "edit-exercise", workout: selectedWorkout, exercise })} type="button">Upravit</button>
-                                <button className="row-action danger" disabled={training.busy} onClick={() => void training.removeExercise(selectedWorkout.id, item.id)} type="button">Odebrat</button>
+                                <button aria-label="Posunout výš" className="row-action" disabled={training.busy || selectedWorkout.locked || index === 0} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "UP")} type="button">↑</button>
+                                <button aria-label="Posunout níž" className="row-action" disabled={training.busy || selectedWorkout.locked || index === selectedWorkout.exercises.length - 1} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "DOWN")} type="button">↓</button>
+                                <button className="row-action" disabled={selectedWorkout.locked} onClick={() => setDialog({ kind: "edit-exercise", workout: selectedWorkout, exercise })} type="button">Upravit</button>
+                                <button className="row-action danger" disabled={training.busy || selectedWorkout.locked} onClick={() => void training.removeExercise(selectedWorkout.id, item.id)} type="button">Odebrat</button>
                               </div>
                               {openHowTo === item.id && <p className="howto-text">{howTo[item.exerciseId] ?? "Načítám popis…"}</p>}
                             </div>
@@ -1225,13 +1245,14 @@ function App() {
               </div>
             ) : workoutTab === "plan" ? (
               <>
+                {planLocked && <div className="pick-banner"><span><Icon name="lock" size={14} /> {lockedPlanNote}</span></div>}
                 {training.error && <p className="plan-error" role="alert">{training.error}</p>}
                 {plan ? (
                   workouts.length > 0 ? (
                     <div className="workout-days-grid">
                       {workouts.map((workout) => (
                         <article className={`workout-day-card ${workout.tone}`} key={workout.id}>
-                          <div className="workout-card-top"><span className="day-tile">{workout.day}</span><span className="state-pill">{workout.state}</span></div>
+                          <div className="workout-card-top"><span className="day-tile">{workout.day}</span><span className="state-pill">{workout.locked && <Icon name="lock" size={10} />}{workout.state}</span></div>
                           <h3>{workout.title}</h3><p>{workout.meta}</p>
                           <div className="muscle-visual"><Icon name="dumbbell" size={32} /></div>
                           <Button className="card-link" onClick={() => setSelectedWorkout(workout)}>{workout.tone === "today" ? "Otevřít trénink" : "Zobrazit detail"} <Icon name="arrow" size={15} /></Button>

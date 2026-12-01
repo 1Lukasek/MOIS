@@ -1,11 +1,13 @@
 package cz.fitplanner.training.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -24,26 +26,33 @@ import cz.fitplanner.training.dto.TrainingDtos.ExerciseKind;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
 import cz.fitplanner.training.dto.TrainingDtos.Prescription;
 import cz.fitplanner.training.dto.TrainingDtos.UpdateExerciseRequest;
+import cz.fitplanner.training.entity.ExerciseCompletion;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
+import cz.fitplanner.training.repository.ExerciseCompletionRepository;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.http.HttpStatus;
 
 class PlanEditServiceTest {
 
     private final TrainingPlanRepository plans = mock(TrainingPlanRepository.class);
     private final ExerciseService exercises = mock(ExerciseService.class);
+    private final ExerciseCompletionRepository completions = mock(ExerciseCompletionRepository.class);
+    private final WorkoutLock lock = new WorkoutLock(completions);
     private final PlanEditService service = new PlanEditService(plans, exercises,
-            new PlanMapper(exercises, new TemplateCatalog()));
+            new PlanMapper(exercises, new TemplateCatalog(), lock), lock);
     private final TrainingPlan plan = new TrainingPlan();
 
     PlanEditServiceTest() {
@@ -307,6 +316,86 @@ class PlanEditServiceTest {
         day.getExercises().add(item(102L, 2));
 
         assertEquals(List.of(102L, 100L), ids(service.moveExercise(5L, 10L, 102L, Direction.UP)));
+    }
+
+    @Test
+    void aWorkoutWithTicksThisWeekIsLockedAgainstEveryChange() {
+        PlanDay locked = day(10L, 2);
+        locked.getExercises().add(item(100L, 0));
+        locked.getExercises().add(item(101L, 1));
+        PlanDay free = day(11L, 4);
+        free.getExercises().add(item(110L, 0));
+        ticked(100L);
+
+        List<Executable> edits = List.of(
+                () -> service.updateDay(5L, 10L, new DayRequest("Jiný", 3, null)),
+                () -> service.deleteDay(5L, 10L),
+                () -> service.addExercise(5L, 10L, new AddExerciseRequest(73, ExerciseKind.REPS,
+                        new Prescription(3, 8, 12, 60, null))),
+                () -> service.updateExercise(5L, 10L, 101L, new UpdateExerciseRequest(new Prescription(5, 3, 5, 180, null))),
+                () -> service.deleteExercise(5L, 10L, 101L),
+                () -> service.moveExercise(5L, 10L, 101L, Direction.UP));
+        for (Executable edit : edits) {
+            ApiException ex = assertThrows(ApiException.class, edit);
+            assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+            assertEquals(WorkoutLock.DAY_LOCKED, ex.getMessage());
+        }
+
+        assertEquals("Trénink 10", locked.getName());
+        assertEquals(2, locked.getWeekday());
+        assertNull(locked.getDeletedAt());
+        assertEquals(2, locked.getExercises().size());
+        assertEquals(List.of(0, 1), locked.getExercises().stream().map(PlanExercise::getSortOrder).toList());
+        assertNull(locked.getExercises().get(1).getDeletedAt());
+        assertEquals(3, locked.getExercises().get(1).getSets());
+
+        PlanResponse response = service.addExercise(5L, 11L, new AddExerciseRequest(73, ExerciseKind.REPS,
+                new Prescription(3, 8, 12, 60, null)));
+        assertEquals(List.of(true, false), response.days().stream().map(DayResponse::locked).toList());
+        assertEquals(2, free.getExercises().size(), "a workout without ticks stays editable");
+    }
+
+    @Test
+    void takingTheTicksBackUnlocksTheWorkout() {
+        PlanDay day = day(10L, 2);
+        day.getExercises().add(item(100L, 0));
+        ticked(100L);
+        assertEquals(HttpStatus.CONFLICT,
+                assertThrows(ApiException.class, () -> service.deleteExercise(5L, 10L, 100L)).getStatus());
+
+        ticked();
+
+        PlanResponse response = service.deleteExercise(5L, 10L, 100L);
+        assertTrue(response.days().getFirst().exercises().isEmpty());
+        assertFalse(response.days().getFirst().locked());
+    }
+
+    @Test
+    void aLockedWorkoutDoesNotStopOtherWorkoutsFromBeingAddedOrMoved() {
+        PlanDay locked = day(10L, 2);
+        locked.getExercises().add(item(100L, 0));
+        day(11L, 4);
+        ticked(100L);
+
+        service.addDay(5L, new DayRequest("Nový", 6, null));
+        PlanResponse moved = service.updateDay(5L, 11L, new DayRequest("Pátek", 5, null));
+
+        assertEquals(3, moved.days().size());
+        assertEquals(5, plan.getDays().get(1).getWeekday());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> service.addDay(5L, new DayRequest("Jiný", 2, null))).getStatus(), "its weekday stays taken");
+    }
+
+    /** The user has these plan exercises ticked off this week. */
+    private void ticked(long... itemIds) {
+        List<ExerciseCompletion> ticks = Arrays.stream(itemIds).mapToObj(id -> {
+            ExerciseCompletion tick = new ExerciseCompletion();
+            tick.setUserId(5L);
+            tick.setPlanExerciseId(id);
+            tick.setDoneOn(LocalDate.now());
+            return tick;
+        }).toList();
+        when(completions.findAllByUserIdAndDoneOnBetween(eq(5L), any(), any())).thenReturn(ticks);
     }
 
     private void assertBadRequest(ExerciseKind kind, Prescription prescription, String message) {

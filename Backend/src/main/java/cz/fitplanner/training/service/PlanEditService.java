@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Edits of the user's current plan: workouts (at most one per weekday) and the exercises in them. Works the
  * same on generated and manual plans. Deleting a workout or an exercise only hides it, the data stays stored.
+ * A workout with exercises ticked off this week is locked against every change (see {@link WorkoutLock}).
  * Every method returns the whole updated plan.
  */
 @Service
@@ -39,6 +40,7 @@ public class PlanEditService {
     private final TrainingPlanRepository plans;
     private final ExerciseService exerciseService;
     private final PlanMapper mapper;
+    private final WorkoutLock lock;
 
     @Transactional
     public PlanResponse addDay(long userId, DayRequest request) {
@@ -55,7 +57,7 @@ public class PlanEditService {
     @Transactional
     public PlanResponse updateDay(long userId, long dayId, DayRequest request) {
         TrainingPlan plan = plan(userId);
-        PlanDay day = day(plan, dayId);
+        PlanDay day = editableDay(plan, dayId);
         requireFreeWeekday(plan, request.weekday(), day);
         applyDay(day, request);
         return respond(plan);
@@ -64,14 +66,14 @@ public class PlanEditService {
     @Transactional
     public PlanResponse deleteDay(long userId, long dayId) {
         TrainingPlan plan = plan(userId);
-        day(plan, dayId).setDeletedAt(Instant.now());
+        editableDay(plan, dayId).setDeletedAt(Instant.now());
         return respond(plan);
     }
 
     @Transactional
     public PlanResponse addExercise(long userId, long dayId, AddExerciseRequest request) {
         TrainingPlan plan = plan(userId);
-        PlanDay day = day(plan, dayId);
+        PlanDay day = editableDay(plan, dayId);
         if (day.activeExercises().size() >= MAX_EXERCISES) {
             throw new ApiException(HttpStatus.CONFLICT, "Trénink může mít nejvýše " + MAX_EXERCISES + " cviků.");
         }
@@ -97,7 +99,7 @@ public class PlanEditService {
     @Transactional
     public PlanResponse updateExercise(long userId, long dayId, long itemId, UpdateExerciseRequest request) {
         TrainingPlan plan = plan(userId);
-        PlanDay day = day(plan, dayId);
+        PlanDay day = editableDay(plan, dayId);
         applyPrescription(item(day, itemId), request.prescription());
         day.setEstimatedMinutes(estimate(day));
         return respond(plan);
@@ -106,7 +108,7 @@ public class PlanEditService {
     @Transactional
     public PlanResponse deleteExercise(long userId, long dayId, long itemId) {
         TrainingPlan plan = plan(userId);
-        PlanDay day = day(plan, dayId);
+        PlanDay day = editableDay(plan, dayId);
         item(day, itemId).setDeletedAt(Instant.now());
         day.setEstimatedMinutes(estimate(day));
         return respond(plan);
@@ -116,7 +118,7 @@ public class PlanEditService {
     @Transactional
     public PlanResponse moveExercise(long userId, long dayId, long itemId, Direction direction) {
         TrainingPlan plan = plan(userId);
-        PlanDay day = day(plan, dayId);
+        PlanDay day = editableDay(plan, dayId);
         List<PlanExercise> ordered = day.activeExercises().stream()
                 .sorted(Comparator.comparingInt(PlanExercise::getSortOrder)).toList();
         int from = ordered.indexOf(item(day, itemId));
@@ -204,6 +206,13 @@ public class PlanEditService {
     private static PlanDay day(TrainingPlan plan, long dayId) {
         return plan.activeDays().stream().filter(d -> d.getId() != null && d.getId() == dayId).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Trénink nenalezen."));
+    }
+
+    /** The workout, unless it is locked by ticks of this week. */
+    private PlanDay editableDay(TrainingPlan plan, long dayId) {
+        PlanDay day = day(plan, dayId);
+        lock.requireDayUnlocked(plan.getUserId(), day);
+        return day;
     }
 
     private static PlanExercise item(PlanDay day, long itemId) {

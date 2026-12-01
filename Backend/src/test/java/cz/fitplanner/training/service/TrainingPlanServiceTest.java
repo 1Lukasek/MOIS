@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,14 +26,18 @@ import cz.fitplanner.training.dto.TrainingDtos.DayResponse;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
 import cz.fitplanner.training.dto.TrainingDtos.PlanSettings;
 import cz.fitplanner.training.entity.DayType;
+import cz.fitplanner.training.entity.ExerciseCompletion;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanSource;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
+import cz.fitplanner.training.repository.ExerciseCompletionRepository;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,8 +56,10 @@ class TrainingPlanServiceTest {
     private final ExerciseService exercises = mock(ExerciseService.class);
     private final TrainingPlanRepository plans = mock(TrainingPlanRepository.class);
     private final TemplateCatalog templates = new TemplateCatalog();
+    private final ExerciseCompletionRepository completions = mock(ExerciseCompletionRepository.class);
+    private final WorkoutLock lock = new WorkoutLock(completions);
     private final TrainingPlanService service = new TrainingPlanService(profiles, exercises, templates,
-            new PlanGenerator(templates), plans, new PlanMapper(exercises, templates));
+            new PlanGenerator(templates), plans, new PlanMapper(exercises, templates, lock), lock);
 
     @Test
     void createsGeneratedPlanFromTheSentSettingsAndKeepsTheReplacedOneStored() {
@@ -249,6 +256,53 @@ class TrainingPlanServiceTest {
         when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of());
 
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.delete(5L)).getStatus());
+    }
+
+    @Test
+    void aWorkoutLockedByTicksKeepsThePlanFromBeingReplacedOrDeleted() {
+        TrainingPlan current = plan(1L, PlanStatus.ACTIVE);
+        exercise(day(current, 11L, 1, 2, "Úterý"), 100L, 0);
+        when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of(current));
+        ticked(100L);
+
+        ApiException replace = assertThrows(ApiException.class, () -> service.create(5L, new CreatePlanRequest(true, null)));
+        ApiException delete = assertThrows(ApiException.class, () -> service.delete(5L));
+
+        assertEquals(HttpStatus.CONFLICT, replace.getStatus());
+        assertEquals(WorkoutLock.PLAN_LOCKED, replace.getMessage());
+        assertEquals(HttpStatus.CONFLICT, delete.getStatus());
+        assertEquals(WorkoutLock.PLAN_LOCKED, delete.getMessage());
+        assertEquals(PlanStatus.ACTIVE, current.getStatus());
+        verify(plans, never()).save(any());
+
+        ticked();
+        service.delete(5L);
+        assertEquals(PlanStatus.ARCHIVED, current.getStatus(), "free again once the ticks are taken back");
+    }
+
+    @Test
+    void theCurrentPlanShowsWhichWorkoutsAreLocked() {
+        TrainingPlan plan = plan(3L, PlanStatus.ACTIVE);
+        exercise(day(plan, 11L, 1, 1, "Pondělí"), 100L, 0);
+        exercise(day(plan, 12L, 2, 3, "Středa"), 200L, 0);
+        current(plan);
+        ticked(200L, 999L);
+
+        PlanResponse response = service.current(5L);
+
+        assertEquals(List.of(false, true), response.days().stream().map(DayResponse::locked).toList());
+    }
+
+    /** The user has these plan exercises ticked off this week. */
+    private void ticked(long... itemIds) {
+        List<ExerciseCompletion> ticks = Arrays.stream(itemIds).mapToObj(id -> {
+            ExerciseCompletion tick = new ExerciseCompletion();
+            tick.setUserId(5L);
+            tick.setPlanExerciseId(id);
+            tick.setDoneOn(LocalDate.now());
+            return tick;
+        }).toList();
+        when(completions.findAllByUserIdAndDoneOnBetween(eq(5L), any(), any())).thenReturn(ticks);
     }
 
     private void current(TrainingPlan plan) {

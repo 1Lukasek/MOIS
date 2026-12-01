@@ -163,6 +163,7 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .day-tile { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #7350c6; background: #eee7fc; font-size: 10px; font-weight: 800; }
 .today .day-tile { background: #8c5cf6; color: white; }
 .state-pill { border-radius: 20px; padding: 4px 7px; background: #f0edf2; color: #817c85; font-size: 8px; font-weight: 700; }
+.state-pill svg { margin-right: 3px; vertical-align: -2px; }
 .complete .state-pill { background: #e5f4eb; color: #367c58; }
 .today .state-pill { background: #ede5ff; color: #7048c7; }
 .workout-day-card h3 { margin-top: 17px; font-size: 14px; }

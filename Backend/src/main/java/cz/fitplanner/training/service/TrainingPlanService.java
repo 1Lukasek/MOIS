@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The user's plan: one current plan. A new plan replaces it and deleting it removes it from sight, but the old plan
- * is never erased (status ARCHIVED), so that statistics built on it stay right.
+ * is never erased (status ARCHIVED), so that statistics built on it stay right. Neither works while a workout of the
+ * plan is locked by ticks of this week (see {@link WorkoutLock}).
  */
 @Service
 @RequiredArgsConstructor
@@ -38,6 +39,7 @@ public class TrainingPlanService {
     private final PlanGenerator generator;
     private final TrainingPlanRepository plans;
     private final PlanMapper mapper;
+    private final WorkoutLock lock;
 
     @Transactional(readOnly = true)
     public PlanResponse current(long userId) {
@@ -48,12 +50,14 @@ public class TrainingPlanService {
     /** Creates the plan and archives the current one. A plan that cannot be created leaves the current one alone. */
     @Transactional
     public PlanResponse create(long userId, CreatePlanRequest request) {
+        List<TrainingPlan> current = plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE);
+        lock.requirePlanUnlocked(userId, current);
         TrainingPlan plan = request.empty()
                 ? new TrainingPlan()
                 : generated(request.settings() != null ? request.settings() : profileSettings(userId));
         plan.setSource(request.empty() ? PlanSource.MANUAL : PlanSource.GENERATED);
         plan.setUserId(userId);
-        archiveCurrent(userId);
+        current.forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
         plan.setStatus(PlanStatus.ACTIVE);
         return mapper.toResponse(plans.save(plan));
     }
@@ -65,11 +69,8 @@ public class TrainingPlanService {
         if (current.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, NO_PLAN);
         }
+        lock.requirePlanUnlocked(userId, current);
         current.forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
-    }
-
-    private void archiveCurrent(long userId) {
-        plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE).forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
     }
 
     private PlanSettings profileSettings(long userId) {
