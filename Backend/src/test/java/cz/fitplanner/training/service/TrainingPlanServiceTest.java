@@ -1,12 +1,14 @@
 package cz.fitplanner.training.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,24 +27,26 @@ import cz.fitplanner.training.dto.TrainingDtos.CreatePlanRequest;
 import cz.fitplanner.training.dto.TrainingDtos.DayResponse;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
 import cz.fitplanner.training.dto.TrainingDtos.PlanSettings;
+import cz.fitplanner.training.dto.TrainingDtos.PreviousPlan;
 import cz.fitplanner.training.entity.DayType;
-import cz.fitplanner.training.entity.ExerciseCompletion;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanSource;
 import cz.fitplanner.training.entity.PlanStatus;
+import cz.fitplanner.training.entity.SessionExercise;
 import cz.fitplanner.training.entity.TrainingPlan;
-import cz.fitplanner.training.repository.ExerciseCompletionRepository;
+import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
+import cz.fitplanner.training.repository.WorkoutSessionRepository;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -51,15 +55,20 @@ class TrainingPlanServiceTest {
 
     private static final PlanSettings GYM_SETTINGS =
             new PlanSettings(Goal.MUSCLE_GAIN, ExperienceLevel.INTERMEDIATE, 4, 60, Set.of(), true);
+    /** The lock follows today's weekday, so the lock tests take weekdays relative to it. */
+    private static final int TODAY = LocalDate.now().getDayOfWeek().getValue();
+    private static final int OTHER = TODAY % 7 + 1;
 
     private final ProfileService profiles = mock(ProfileService.class);
     private final ExerciseService exercises = mock(ExerciseService.class);
     private final TrainingPlanRepository plans = mock(TrainingPlanRepository.class);
     private final TemplateCatalog templates = new TemplateCatalog();
-    private final ExerciseCompletionRepository completions = mock(ExerciseCompletionRepository.class);
-    private final WorkoutLock lock = new WorkoutLock(completions);
+    private final WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+    private final WorkoutLock lock = new WorkoutLock(sessions);
+    private final PlanMapper mapper = new PlanMapper(exercises, templates, lock);
+    private final PlanLibraryService library = new PlanLibraryService(plans, sessions, mapper);
     private final TrainingPlanService service = new TrainingPlanService(profiles, exercises, templates,
-            new PlanGenerator(templates), plans, new PlanMapper(exercises, templates, lock), lock);
+            new PlanGenerator(templates), plans, mapper, library);
 
     @Test
     void createsGeneratedPlanFromTheSentSettingsAndKeepsTheReplacedOneStored() {
@@ -246,6 +255,8 @@ class TrainingPlanServiceTest {
         service.delete(5L);
 
         assertEquals(PlanStatus.ARCHIVED, plan.getStatus());
+        assertNotNull(plan.getEndedAt());
+        assertNotNull(plan.getDeletedAt());
         assertEquals(1, plan.getDays().size());
         verify(plans, never()).delete(any());
         verify(plans, never()).deleteAll(any());
@@ -259,50 +270,127 @@ class TrainingPlanServiceTest {
     }
 
     @Test
-    void aWorkoutLockedByTicksKeepsThePlanFromBeingReplacedOrDeleted() {
+    void aStartedWorkoutDoesNotKeepThePlanFromBeingReplacedOrDeleted() {
         TrainingPlan current = plan(1L, PlanStatus.ACTIVE);
-        exercise(day(current, 11L, 1, 2, "Úterý"), 100L, 0);
+        exercise(day(current, 11L, 1, TODAY, "Dnes"), 100L, 0);
         when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of(current));
-        ticked(100L);
+        startedToday();
+        savingAssignsIds(9L);
 
-        ApiException replace = assertThrows(ApiException.class, () -> service.create(5L, new CreatePlanRequest(true, null)));
-        ApiException delete = assertThrows(ApiException.class, () -> service.delete(5L));
+        service.create(5L, new CreatePlanRequest(true, null));
+        assertEquals(PlanStatus.ARCHIVED, current.getStatus());
 
-        assertEquals(HttpStatus.CONFLICT, replace.getStatus());
-        assertEquals(WorkoutLock.PLAN_LOCKED, replace.getMessage());
-        assertEquals(HttpStatus.CONFLICT, delete.getStatus());
-        assertEquals(WorkoutLock.PLAN_LOCKED, delete.getMessage());
-        assertEquals(PlanStatus.ACTIVE, current.getStatus());
-        verify(plans, never()).save(any());
+        TrainingPlan another = plan(2L, PlanStatus.ACTIVE);
+        exercise(day(another, 12L, 1, TODAY, "Dnes"), 200L, 0);
+        when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of(another));
 
-        ticked();
         service.delete(5L);
-        assertEquals(PlanStatus.ARCHIVED, current.getStatus(), "free again once the ticks are taken back");
+        assertNotNull(another.getDeletedAt());
     }
 
     @Test
-    void theCurrentPlanShowsWhichWorkoutsAreLocked() {
+    void todaysWeekdayIsLockedWhateverPlanTheTicksCameFrom() {
         TrainingPlan plan = plan(3L, PlanStatus.ACTIVE);
-        exercise(day(plan, 11L, 1, 1, "Pondělí"), 100L, 0);
-        exercise(day(plan, 12L, 2, 3, "Středa"), 200L, 0);
+        exercise(day(plan, 11L, 1, OTHER, "Jiný den"), 100L, 0);
+        exercise(day(plan, 12L, 2, TODAY, "Dnes"), 200L, 0);
         current(plan);
-        ticked(200L, 999L);
+        startedToday();
 
         PlanResponse response = service.current(5L);
 
-        assertEquals(List.of(false, true), response.days().stream().map(DayResponse::locked).toList());
+        assertEquals(Map.of(11L, false, 12L, true),
+                response.days().stream().collect(Collectors.toMap(DayResponse::id, DayResponse::locked)));
     }
 
-    /** The user has these plan exercises ticked off this week. */
-    private void ticked(long... itemIds) {
-        List<ExerciseCompletion> ticks = Arrays.stream(itemIds).mapToObj(id -> {
-            ExerciseCompletion tick = new ExerciseCompletion();
-            tick.setUserId(5L);
-            tick.setPlanExerciseId(id);
-            tick.setDoneOn(LocalDate.now());
-            return tick;
-        }).toList();
-        when(completions.findAllByUserIdAndDoneOnBetween(eq(5L), any(), any())).thenReturn(ticks);
+    /** An exercise was ticked off today, in a workout of some plan (id 999): a record of today exists. */
+    private void startedToday() {
+        WorkoutSession session = new WorkoutSession();
+        session.setUserId(5L);
+        session.setDoneOn(LocalDate.now());
+        session.setPlanDayId(999L);
+        when(sessions.findByUserIdAndDoneOn(eq(5L), eq(LocalDate.now()))).thenReturn(Optional.of(session));
+    }
+
+    @Test
+    void replacingThePlanFinishesSavesOrDeletesTheOldOne() {
+        TrainingPlan first = plan(1L, PlanStatus.ACTIVE);
+        exercise(day(first, 11L, 1, 1, "Pondělí"), 100L, 0);
+        when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of(first));
+        savingAssignsIds(9L);
+
+        service.create(5L, new CreatePlanRequest(true, null));
+        assertEquals(PlanStatus.ARCHIVED, first.getStatus(), "finishing is the default");
+        assertNotNull(first.getEndedAt());
+
+        TrainingPlan second = plan(2L, PlanStatus.ACTIVE);
+        exercise(day(second, 12L, 1, 1, "Pondělí"), 200L, 0);
+        when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of(second));
+        service.create(5L, new CreatePlanRequest(true, null, null, null, PreviousPlan.SAVE, "Moje síla"));
+        assertEquals(PlanStatus.ARCHIVED, second.getStatus(), "a saved plan is a copy, the plan itself ends");
+        ArgumentCaptor<TrainingPlan> stored = ArgumentCaptor.forClass(TrainingPlan.class);
+        verify(plans, atLeastOnce()).save(stored.capture());
+        TrainingPlan copy = stored.getAllValues().stream().filter(p -> p.getSavedAt() != null).findFirst().orElseThrow();
+        assertEquals("Moje síla", copy.getName());
+        assertEquals(1, copy.getDays().getFirst().getExercises().size());
+
+        TrainingPlan third = plan(3L, PlanStatus.ACTIVE);
+        when(plans.findAllByUserIdAndStatus(5L, PlanStatus.ACTIVE)).thenReturn(List.of(third));
+        service.create(5L, new CreatePlanRequest(true, null, null, null, PreviousPlan.DELETE, null));
+        assertNotNull(third.getDeletedAt());
+        assertNull(first.getDeletedAt());
+    }
+
+    @Test
+    void theNewPlanCanBeACopyOfASavedPlan() {
+        TrainingPlan saved = plan(7L, PlanStatus.ARCHIVED);
+        saved.setSavedAt(java.time.Instant.now());
+        saved.setName("Moje síla");
+        saved.setGoal(Goal.MUSCLE_GAIN);
+        saved.setSource(PlanSource.GENERATED);
+        exercise(day(saved, 21L, 1, 3, "Středa"), 300L, 0);
+        when(plans.findByIdAndUserId(7L, 5L)).thenReturn(Optional.of(saved));
+        savingAssignsIds(9L);
+
+        PlanResponse response = service.create(5L, new CreatePlanRequest(false, null, 7L, null, null, null));
+
+        assertNotNull(saved.getSavedAt(), "the saved plan stays saved");
+        assertNull(saved.getDeletedAt());
+        ArgumentCaptor<TrainingPlan> made = ArgumentCaptor.forClass(TrainingPlan.class);
+        verify(plans).save(made.capture());
+        assertEquals(PlanStatus.ACTIVE, made.getValue().getStatus());
+        assertEquals(5L, made.getValue().getUserId());
+        assertNull(made.getValue().getName());
+        assertEquals(Goal.MUSCLE_GAIN, response.goal());
+        assertEquals(List.of("Středa"), response.days().stream().map(DayResponse::title).toList());
+        verify(profiles, never()).get(anyLong());
+    }
+
+    @Test
+    void theNewPlanCanBeRebuiltFromAPastWeek() {
+        WorkoutSession record = new WorkoutSession();
+        record.setUserId(5L);
+        record.setDoneOn(java.time.LocalDate.of(2026, 11, 24));
+        record.setTitle("Záda & biceps");
+        SessionExercise item = new SessionExercise();
+        item.setSession(record);
+        item.setPlanExerciseId(5L);
+        item.setExerciseId(73);
+        item.setRole(ExerciseRole.ACCESSORY);
+        item.setSets(3);
+        item.setRepsMin(8);
+        item.setRepsMax(12);
+        item.setRestSeconds(60);
+        record.getExercises().add(item);
+        when(sessions.findAllByUserIdAndDoneOnBetween(eq(5L), any(), any())).thenReturn(List.of(record));
+        savingAssignsIds(9L);
+
+        PlanResponse response = service.create(5L, new CreatePlanRequest(false, null, null,
+                java.time.LocalDate.of(2026, 11, 26), null, null));
+
+        assertEquals(PlanSource.MANUAL, response.source());
+        assertEquals(2, response.days().getFirst().weekday());
+        assertEquals("Záda & biceps", response.days().getFirst().title());
+        assertEquals(1, response.days().getFirst().exercises().size());
     }
 
     private void current(TrainingPlan plan) {

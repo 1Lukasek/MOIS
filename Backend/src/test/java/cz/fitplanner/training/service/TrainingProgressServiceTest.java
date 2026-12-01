@@ -1,24 +1,33 @@
 package cz.fitplanner.training.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import cz.fitplanner.common.ApiException;
+import cz.fitplanner.exercises.service.ExerciseService;
+import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
-import cz.fitplanner.training.entity.ExerciseCompletion;
+import cz.fitplanner.training.dto.TrainingDtos.WorkoutRecord;
+import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
-import cz.fitplanner.training.repository.ExerciseCompletionRepository;
+import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
+import cz.fitplanner.training.repository.WorkoutSessionRepository;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -31,51 +40,99 @@ class TrainingProgressServiceTest {
     private static final LocalDate MONDAY = LocalDate.of(2026, 11, 23);
 
     private final TrainingPlanRepository plans = mock(TrainingPlanRepository.class);
-    private final ExerciseCompletionRepository completions = mock(ExerciseCompletionRepository.class);
-    private final TrainingProgressService service = new TrainingProgressService(plans, completions);
-    private final List<ExerciseCompletion> stored = new ArrayList<>();
-    private final TrainingPlan plan = new TrainingPlan();
+    private final WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+    private final ExerciseService exercises = mock(ExerciseService.class);
+    private final TrainingProgressService service = new TrainingProgressService(plans, sessions,
+            new PlanMapper(exercises, new TemplateCatalog(), new WorkoutLock(sessions)));
+    private final List<WorkoutSession> stored = new ArrayList<>();
+    private TrainingPlan plan = plan(1L, Instant.parse("2026-01-01T00:00:00Z"));
+    private long nextId = 1;
 
     TrainingProgressServiceTest() {
-        plan.setId(1L);
-        plan.setUserId(5L);
-        plan.setStatus(PlanStatus.ACTIVE);
         when(plans.findFirstByUserIdAndStatusOrderByCreatedAtDescIdDesc(5L, PlanStatus.ACTIVE))
-                .thenReturn(Optional.of(plan));
-        when(completions.findAllByUserIdAndDoneOnBetween(anyLong(), any(), any())).thenAnswer(inv -> {
+                .thenAnswer(inv -> Optional.of(plan));
+        when(sessions.findByUserIdAndDoneOn(anyLong(), any())).thenAnswer(inv -> stored.stream()
+                .filter(s -> s.getUserId().equals(inv.getArgument(0)) && s.getDoneOn().equals(inv.getArgument(1)))
+                .findFirst());
+        when(sessions.findAllByUserIdAndDoneOnBetween(anyLong(), any(), any())).thenAnswer(inv -> {
             LocalDate from = inv.getArgument(1);
             LocalDate to = inv.getArgument(2);
-            return stored.stream().filter(c -> c.getUserId().equals(inv.getArgument(0))
-                    && !c.getDoneOn().isBefore(from) && !c.getDoneOn().isAfter(to)).toList();
+            return stored.stream().filter(s -> s.getUserId().equals(inv.getArgument(0))
+                    && !s.getDoneOn().isBefore(from) && !s.getDoneOn().isAfter(to)).toList();
         });
-        when(completions.findByPlanExerciseIdAndDoneOn(anyLong(), any())).thenAnswer(inv -> stored.stream()
-                .filter(c -> c.getPlanExerciseId().equals(inv.getArgument(0)) && c.getDoneOn().equals(inv.getArgument(1)))
-                .findFirst());
-        when(completions.save(any())).thenAnswer(inv -> {
-            stored.add(inv.getArgument(0));
-            return inv.getArgument(0);
+        when(sessions.save(any())).thenAnswer(inv -> {
+            WorkoutSession session = inv.getArgument(0);
+            session.setId(nextId++);
+            stored.add(session);
+            return session;
         });
-        org.mockito.Mockito.doAnswer(inv -> stored.remove((ExerciseCompletion) inv.getArgument(0)))
-                .when(completions).delete(any());
+        doAnswer(inv -> stored.remove((WorkoutSession) inv.getArgument(0))).when(sessions).delete(any());
     }
 
     @Test
-    void tickingAndUntickingAnExerciseIsIdempotent() {
+    void theFirstTickCopiesTheWorkoutAndTakingBackTheLastOneRemovesIt() {
         workout(10L, 1, 100L, 101L);
-        LocalDate monday = MONDAY;
 
-        assertEquals(List.of(100L), service.mark(5L, monday, 100L, true).doneItemIds());
-        assertEquals(List.of(100L), service.mark(5L, monday, 100L, true).doneItemIds());
+        ProgressResponse first = service.mark(5L, MONDAY, 100L, true);
+
+        assertEquals(List.of(100L), first.doneItemIds());
+        WorkoutRecord record = first.record();
+        assertNotNull(record);
+        assertEquals(MONDAY, record.date());
+        assertEquals(10L, record.planDayId());
+        assertEquals("Trénink 10", record.title());
+        assertEquals(List.of(100L, 101L), ids(record));
+        assertEquals(List.of(true, false), record.exercises().stream().map(LoggedExercise::done).toList());
+        assertEquals(PlanGenerator.minutes(List.of(
+                new PlanGenerator.Item(73, ExerciseRole.ACCESSORY, 3, 8, 12, 60, null),
+                new PlanGenerator.Item(73, ExerciseRole.ACCESSORY, 3, 8, 12, 60, null))), record.estimatedMinutes());
         assertEquals(1, stored.size());
-        assertEquals(List.of(100L, 101L), service.mark(5L, monday, 101L, true).doneItemIds());
-        assertEquals(List.of(101L), service.mark(5L, monday, 100L, false).doneItemIds());
-        assertEquals(List.of(101L), service.mark(5L, monday, 100L, false).doneItemIds());
         assertEquals(5L, stored.getFirst().getUserId());
-        assertEquals(monday, stored.getFirst().getDoneOn());
+
+        assertEquals(List.of(100L, 101L), service.mark(5L, MONDAY, 101L, true).doneItemIds());
+        assertEquals(List.of(101L), service.mark(5L, MONDAY, 100L, false).doneItemIds());
+        ProgressResponse last = service.mark(5L, MONDAY, 101L, false);
+        assertTrue(last.doneItemIds().isEmpty());
+        assertNull(last.record());
+        assertTrue(stored.isEmpty(), "no tick left, no record");
     }
 
     @Test
-    void weekCountsWorkoutsThatAreFullyTickedOnTheirOwnDay() {
+    void tickingAndUntickingIsIdempotent() {
+        workout(10L, 1, 100L, 101L);
+
+        service.mark(5L, MONDAY, 100L, true);
+        service.mark(5L, MONDAY, 100L, true);
+        assertEquals(1, stored.size());
+        assertEquals(List.of(100L), service.progress(5L, MONDAY).doneItemIds());
+
+        assertEquals(List.of(100L), service.mark(5L, MONDAY, 101L, false).doneItemIds(), "nothing to take back");
+        assertTrue(service.mark(5L, MONDAY.minusDays(7), 100L, false).doneItemIds().isEmpty());
+        assertEquals(1, stored.size(), "unticking on a day without a record creates none");
+    }
+
+    @Test
+    void aRecordKeepsWhatWasPlannedWhateverHappensToThePlan() {
+        PlanDay day = workout(10L, 1, 100L, 101L);
+        service.mark(5L, MONDAY, 100L, true);
+
+        day.setName("Přejmenovaný");
+        day.getExercises().get(1).setDeletedAt(Instant.now());
+        day.getExercises().add(exercise(day, 102L, 2));
+
+        WorkoutRecord shown = service.progress(5L, MONDAY).record();
+        assertEquals("Trénink 10", shown.title());
+        assertEquals(List.of(100L, 101L), ids(shown));
+
+        assertEquals(List.of(100L, 101L), service.mark(5L, MONDAY, 101L, true).doneItemIds(),
+                "still in the record, though the plan dropped it");
+        ApiException added = assertThrows(ApiException.class, () -> service.mark(5L, MONDAY, 102L, true));
+        assertEquals(HttpStatus.CONFLICT, added.getStatus());
+        assertEquals(TrainingProgressService.NOT_IN_RECORD, added.getMessage());
+    }
+
+    @Test
+    void weekCountsRecordsAndTheDaysThePlanStillHas() {
         workout(10L, 1, 100L, 101L);
         workout(11L, 3, 102L);
         workout(12L, 5, 103L, 104L);
@@ -89,6 +146,7 @@ class TrainingProgressServiceTest {
         assertEquals(3, wednesday.weekPlanned(), "a workout without exercises is not planned");
         assertEquals(1, wednesday.weekCompleted());
         assertTrue(wednesday.doneItemIds().isEmpty());
+        assertNull(wednesday.record());
 
         ProgressResponse friday = service.progress(5L, MONDAY.plusDays(4));
         assertEquals(List.of(103L), friday.doneItemIds());
@@ -97,12 +155,13 @@ class TrainingProgressServiceTest {
         service.mark(5L, MONDAY.plusDays(2), 102L, true);
         service.mark(5L, MONDAY.plusDays(4), 104L, true);
         ProgressResponse sunday = service.progress(5L, MONDAY.plusDays(6));
+        assertEquals(3, sunday.weekPlanned());
         assertEquals(3, sunday.weekCompleted());
         assertEquals(MONDAY.plusDays(6), sunday.date());
     }
 
     @Test
-    void anotherWeeksTicksDoNotCount() {
+    void anotherWeeksRecordsDoNotCount() {
         workout(10L, 1, 100L);
         service.mark(5L, MONDAY, 100L, true);
 
@@ -111,6 +170,35 @@ class TrainingProgressServiceTest {
         assertEquals(1, nextWeek.weekPlanned());
         assertEquals(0, nextWeek.weekCompleted());
         assertTrue(nextWeek.doneItemIds().isEmpty());
+    }
+
+    @Test
+    void aWorkoutIsNotPlannedForDaysBeforeThePlanExisted() {
+        workout(10L, 1, 100L);
+        workout(11L, 3, 102L);
+        plan.setCreatedAt(MONDAY.plusDays(2).atStartOfDay(ZoneId.systemDefault()).toInstant());
+
+        assertEquals(1, service.progress(5L, MONDAY).weekPlanned(), "Monday came before the plan");
+    }
+
+    @Test
+    void replacingThePlanKeepsFinishedWorkoutsInTheWeek() {
+        workout(10L, 1, 100L);
+        service.mark(5L, MONDAY, 100L, true);
+
+        TrainingPlan replacement = plan(2L, MONDAY.plusDays(2).atStartOfDay(ZoneId.systemDefault()).toInstant());
+        day(replacement, 20L, 1).getExercises().add(exercise(replacement.getDays().getLast(), 200L, 0));
+        day(replacement, 21L, 5).getExercises().add(exercise(replacement.getDays().getLast(), 201L, 0));
+        plan = replacement;
+
+        ProgressResponse sunday = service.progress(5L, MONDAY.plusDays(6));
+        assertEquals(2, sunday.weekPlanned(), "Monday's record, then Friday of the new plan");
+        assertEquals(1, sunday.weekCompleted());
+        assertEquals("Trénink 10", service.progress(5L, MONDAY).record().title());
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.mark(5L, MONDAY, 200L, true));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals(1, stored.size());
     }
 
     @Test
@@ -125,9 +213,11 @@ class TrainingProgressServiceTest {
         ProgressResponse progress = service.progress(5L, MONDAY);
         assertEquals(1, progress.weekPlanned());
         assertEquals(1, progress.weekCompleted(), "the removed exercise is not required");
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.mark(5L, MONDAY, 101L, true)).getStatus());
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class,
-                () -> service.mark(5L, MONDAY.plusDays(1), 102L, true)).getStatus());
+        assertEquals(List.of(100L), ids(progress.record()), "and it is not copied");
+        assertEquals(HttpStatus.NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.mark(5L, MONDAY, 101L, true)).getStatus());
+        assertEquals(HttpStatus.NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.mark(5L, MONDAY.plusDays(1), 102L, true)).getStatus());
     }
 
     @Test
@@ -153,7 +243,7 @@ class TrainingProgressServiceTest {
     }
 
     @Test
-    void withoutAPlanProgressIsEmptyAndTickingIsNotFound() {
+    void withoutAPlanProgressIsEmptyAndStartingADayIsNotFound() {
         when(plans.findFirstByUserIdAndStatusOrderByCreatedAtDescIdDesc(6L, PlanStatus.ACTIVE))
                 .thenReturn(Optional.empty());
 
@@ -162,24 +252,86 @@ class TrainingProgressServiceTest {
         assertEquals(0, progress.weekPlanned());
         assertEquals(0, progress.weekCompleted());
         assertTrue(progress.doneItemIds().isEmpty());
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.mark(6L, MONDAY, 100L, true)).getStatus());
+        assertNull(progress.record());
+        assertEquals(HttpStatus.NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.mark(6L, MONDAY, 100L, true)).getStatus());
+    }
+
+    @Test
+    void recordsOutliveThePlan() {
+        workout(10L, 1, 100L);
+        service.mark(5L, MONDAY, 100L, true);
+        when(plans.findFirstByUserIdAndStatusOrderByCreatedAtDescIdDesc(5L, PlanStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        ProgressResponse progress = service.progress(5L, MONDAY);
+        assertEquals(1, progress.weekPlanned());
+        assertEquals(1, progress.weekCompleted());
+        assertEquals(List.of(100L), progress.doneItemIds());
+
+        assertTrue(service.mark(5L, MONDAY, 100L, false).doneItemIds().isEmpty(), "the record can still be changed");
+        assertEquals(HttpStatus.NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.mark(5L, MONDAY.plusDays(2), 100L, true)).getStatus());
+    }
+
+    @Test
+    void clearingADayRemovesItsRecord() {
+        workout(10L, 1, 100L, 101L);
+        service.mark(5L, MONDAY, 100L, true);
+        service.mark(5L, MONDAY, 101L, true);
+
+        ProgressResponse cleared = service.clear(5L, MONDAY);
+
+        assertNull(cleared.record());
+        assertTrue(cleared.doneItemIds().isEmpty());
+        assertTrue(stored.isEmpty());
+        assertDoesNotThrow(() -> service.clear(5L, MONDAY), "clearing an empty day is fine");
+    }
+
+    private static List<Long> ids(WorkoutRecord record) {
+        return record.exercises().stream().map(e -> e.exercise().id()).toList();
     }
 
     private PlanDay workout(long id, int weekday, long... exerciseIds) {
+        PlanDay day = day(plan, id, weekday);
+        int order = 0;
+        for (long exerciseId : exerciseIds) {
+            day.getExercises().add(exercise(day, exerciseId, order++));
+        }
+        return day;
+    }
+
+    private static PlanDay day(TrainingPlan plan, long id, int weekday) {
         PlanDay day = new PlanDay();
         day.setId(id);
         day.setPlan(plan);
         day.setDayIndex((int) id);
         day.setWeekday(weekday);
-        int order = 0;
-        for (long exerciseId : exerciseIds) {
-            PlanExercise item = new PlanExercise();
-            item.setId(exerciseId);
-            item.setDay(day);
-            item.setSortOrder(order++);
-            day.getExercises().add(item);
-        }
+        day.setName("Trénink " + id);
         plan.getDays().add(day);
         return day;
+    }
+
+    private static PlanExercise exercise(PlanDay day, long id, int order) {
+        PlanExercise item = new PlanExercise();
+        item.setId(id);
+        item.setDay(day);
+        item.setSortOrder(order);
+        item.setExerciseId(73);
+        item.setRole(ExerciseRole.ACCESSORY);
+        item.setSets(3);
+        item.setRepsMin(8);
+        item.setRepsMax(12);
+        item.setRestSeconds(60);
+        return item;
+    }
+
+    private static TrainingPlan plan(long id, Instant createdAt) {
+        TrainingPlan plan = new TrainingPlan();
+        plan.setId(id);
+        plan.setUserId(5L);
+        plan.setStatus(PlanStatus.ACTIVE);
+        plan.setCreatedAt(createdAt);
+        return plan;
     }
 }

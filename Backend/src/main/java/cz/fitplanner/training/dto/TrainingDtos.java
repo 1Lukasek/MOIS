@@ -32,8 +32,8 @@ public final class TrainingDtos {
 
     /**
      * weekday is ISO (1 = Monday). type is null for workouts added by the user, focus only set by the user.
-     * locked = an exercise of it is ticked off this week: it can't be changed until the ticks are taken back or
-     * the week ends.
+     * locked = something is ticked off today and this workout is on today's weekday: it can't be changed until the
+     * ticks are taken back or the day ends, whichever plan they were ticked in.
      */
     public record DayResponse(long id, int index, int weekday, DayType type, String title, String focus,
                               int estimatedMinutes, boolean locked, List<ExerciseItem> exercises) {
@@ -49,10 +49,28 @@ public final class TrainingDtos {
     }
 
     /**
-     * Exercises ticked off on date (ids of plan exercises) and the progress of the week of that date, Monday to
-     * Sunday: weekPlanned = workouts with exercises, weekCompleted = those with every exercise ticked on their day.
+     * An exercise of a workout record as it was planned that day, and whether it is ticked off. exercise.id is the
+     * plan exercise it was copied from, the id that ticking refers to.
      */
-    public record ProgressResponse(LocalDate date, List<Long> doneItemIds, int weekPlanned, int weekCompleted) {
+    public record LoggedExercise(ExerciseItem exercise, boolean done) {
+    }
+
+    /**
+     * A workout as it was done on a date: copied from the plan when its first exercise was ticked off and kept apart
+     * from it, so later changes to the plan don't touch it. planDayId is the plan workout it was copied from.
+     */
+    public record WorkoutRecord(long id, LocalDate date, Long planDayId, String title, int estimatedMinutes,
+                                List<LoggedExercise> exercises) {
+    }
+
+    /**
+     * What was ticked off on date: the ids of the plan exercises and the record of that day (null while nothing is
+     * ticked), plus the progress of the week of that date, Monday to Sunday. weekPlanned = days with a record or
+     * that the current plan still plans (from the day it was created), weekCompleted = records with every exercise
+     * ticked.
+     */
+    public record ProgressResponse(LocalDate date, List<Long> doneItemIds, int weekPlanned, int weekCompleted,
+                                   WorkoutRecord record) {
     }
 
     public record MarkDoneRequest(boolean done) {
@@ -77,13 +95,56 @@ public final class TrainingDtos {
             boolean gymAccess) {
     }
 
+    /** What happens to the plan that a new plan replaces. */
+    public enum PreviousPlan {
+        /** It ends and goes to the history, where it shows if it was followed. The default. */
+        FINISH,
+        /** Like FINISH, and a copy of it is kept among the saved plans too. */
+        SAVE,
+        /** It is deleted and can't be picked again. */
+        DELETE
+    }
+
     /**
-     * empty = a manual plan without workouts. Otherwise a plan is generated from settings, or from the profile when
-     * settings are missing. The new plan replaces the current one, which stays stored but is no longer shown.
+     * The new plan replaces the current one. It is a copy of the saved or finished plan fromPlanId, or is rebuilt from
+     * the workouts recorded in the week of fromWeek, or is empty (a manual plan), or is generated from settings (from
+     * the profile when settings are missing), in this order. previous says what becomes of the replaced plan (default
+     * FINISH), savedName names its saved copy.
      */
     public record CreatePlanRequest(
             boolean empty,
-            @Valid PlanSettings settings) {
+            @Valid PlanSettings settings,
+            Long fromPlanId,
+            LocalDate fromWeek,
+            PreviousPlan previous,
+            @Size(max = 100, message = "Název může mít nejvýše 100 znaků.")
+            String savedName) {
+
+        public CreatePlanRequest(boolean empty, PlanSettings settings) {
+            this(empty, settings, null, null, null, null);
+        }
+    }
+
+    /**
+     * A saved or followed plan in the lists. name is set on saved plans. workoutTitles are in weekday order,
+     * workoutsDone counts the workouts recorded from the plan (0 for saved ones).
+     */
+    public record PlanSummary(long id, String name, PlanSource source, Instant createdAt, Instant endedAt,
+                              ExperienceLevel level, Goal goal, Integer daysPerWeek, Integer workoutMinutes,
+                              String setupTitle, List<String> workoutTitles, int workoutsDone) {
+    }
+
+    /** A past week with recorded workouts, which can become a plan. weekStart is its Monday. */
+    public record WeekSummary(LocalDate weekStart, int workouts, List<String> titles) {
+    }
+
+    /** What can start a new plan: saved plans, followed ones (the latest first) and past weeks. */
+    public record LibraryResponse(List<PlanSummary> saved, List<PlanSummary> finished, List<WeekSummary> weeks) {
+    }
+
+    public record SavePlanRequest(
+            @Size(max = 100, message = "Název může mít nejvýše 100 znaků.")
+            String name) {
     }
 
     public record DayRequest(

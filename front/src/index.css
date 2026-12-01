@@ -194,6 +194,11 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .workout-exercises-panel { margin-top: 14px; padding-bottom: 8px; }
 .detail-exercise-list { margin-top: 17px; }
 .detail-exercise { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 13px; align-items: start; padding: 18px 0; border-top: 1px solid #eeeaf0; }
+.detail-exercise.with-check { grid-template-columns: 24px 36px minmax(0, 1fr) auto; }
+.detail-exercise .check-button { margin-top: 5px; }
+.detail-exercise.done .check-button { background: #8c5cf6; border-color: #8c5cf6; }
+.detail-exercise.done .detail-exercise-main strong { color: #9b97a0; text-decoration: line-through; }
+.check-button:disabled { opacity: .45; cursor: default; }
 .detail-exercise-number { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: #f0eaff; color: #7650c6; font-size: 9px; font-weight: 800; }
 .detail-exercise-main { display: grid; }
 .detail-exercise-main strong { font-size: 13px; }
@@ -215,6 +220,12 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .library-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .library-card .library-card-actions .card-link { position: static; margin-top: 0; }
 .pick-add { min-height: 30px; padding: 0 10px; }
+.plan-pick-list { display: grid; gap: 8px; margin-top: 14px; max-height: 300px; overflow-y: auto; }
+.plan-pick { display: flex; align-items: center; gap: 10px; }
+.plan-pick .choice-card { flex: 1; }
+.plan-pick-heading { margin: 18px 0 0; color: #5d5861; font-size: 11px; font-weight: 700; }
+.plan-pick-heading + .plan-pick-list { margin-top: 8px; }
+.plan-previous { margin-top: 20px; }
 .exercise-detail .pick-add { margin-top: 12px; }
 .modal-error { margin: 14px 0 0; color: #d64535; font-size: 11px; }
 .modal-segmented { margin: 14px 0 4px; }
@@ -490,6 +501,7 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
   .ai-banner { padding: 18px; }.ai-banner p { line-height: 1.45; }.ai-button { width: 100%; margin: 0; justify-content: center; }
   .workout-days-grid { gap: 10px; }.workout-day-card { min-height: 215px; }
   .workout-detail-hero { padding: 17px; }.detail-stats { margin-left: 0; }.detail-exercise { grid-template-columns: 32px 1fr; }.rest-pill { grid-column: 2; justify-self: start; }.modal-field-row { grid-template-columns: 1fr; }
+  .detail-exercise.with-check { grid-template-columns: 24px 32px 1fr; }.detail-exercise.with-check .rest-pill { grid-column: 3; }
   .meal-nutrition-grid { grid-template-columns: 1fr; }.meal-form-row { grid-template-columns: 1fr; }.food-result { grid-template-columns: 34px 1fr auto; padding: 8px 0; }.food-result > span:nth-child(3) { display: none; }.food-add-button { grid-column: 2 / 4; justify-self: start; }
   .stats-summary { grid-template-columns: repeat(2, 1fr); gap: 9px; }.stat-card { padding: 14px; }.stat-card > strong { font-size: 16px; }
   .chart-card, .consistency-card { padding: 17px; }
