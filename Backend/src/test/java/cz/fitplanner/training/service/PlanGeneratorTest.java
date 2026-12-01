@@ -77,6 +77,12 @@ class PlanGeneratorTest {
         assertEquals("GYM", generate(ExperienceLevel.BEGINNER, Goal.FITNESS, 3, 60, true, Set.of()).setup().key());
         assertEquals("DUMBBELLS",
                 generate(ExperienceLevel.BEGINNER, Goal.FITNESS, 3, 60, false, Set.of(3, 8)).setup().key());
+        assertEquals("BARBELL_CABLE",
+                generate(ExperienceLevel.BEGINNER, Goal.FITNESS, 3, 60, false, Set.of(1, 3, 12)).setup().key());
+        assertEquals("BARBELL",
+                generate(ExperienceLevel.BEGINNER, Goal.FITNESS, 3, 60, false, Set.of(1, 3)).setup().key());
+        assertEquals("CABLE",
+                generate(ExperienceLevel.BEGINNER, Goal.FITNESS, 3, 60, false, Set.of(3, 12)).setup().key());
         assertEquals("BODYWEIGHT",
                 generate(ExperienceLevel.BEGINNER, Goal.FITNESS, 3, 60, false, Set.of(7)).setup().key());
     }
@@ -245,7 +251,8 @@ class PlanGeneratorTest {
     }
 
     private static List<Gear> setups() {
-        return List.of(new Gear(true, Set.of()), new Gear(false, Set.of(3)), new Gear(false, Set.of(7)));
+        return List.of(new Gear(true, Set.of()), new Gear(false, Set.of(1, 3, 12)), new Gear(false, Set.of(1, 3)),
+                new Gear(false, Set.of(3, 12)), new Gear(false, Set.of(3)), new Gear(false, Set.of(7)));
     }
 
     private Plan generate(ExperienceLevel level, Goal goal, int days, int minutes, boolean gym, Set<Integer> equipment) {

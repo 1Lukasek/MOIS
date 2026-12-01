@@ -70,6 +70,10 @@ class TemplateCatalogTest {
         assertEquals("GYM", catalog.chooseSetup(true, Set.of()).key());
         assertEquals("GYM", catalog.chooseSetup(true, Set.of(3)).key());
         assertEquals("DUMBBELLS", catalog.chooseSetup(false, Set.of(3, 8)).key());
+        assertEquals("BARBELL_CABLE", catalog.chooseSetup(false, Set.of(1, 3, 12)).key());
+        assertEquals("BARBELL", catalog.chooseSetup(false, Set.of(1, 3, 8)).key());
+        assertEquals("CABLE", catalog.chooseSetup(false, Set.of(3, 12)).key());
+        assertEquals("GYM", catalog.chooseSetup(true, Set.of(1, 3, 12)).key());
         assertEquals("BODYWEIGHT", catalog.chooseSetup(false, Set.of(1, 8, 12)).key());
         assertEquals("BODYWEIGHT", catalog.chooseSetup(false, Set.of()).key());
     }
