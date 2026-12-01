@@ -205,7 +205,8 @@ public class PlanGenerator {
         return slots.stream().mapToInt(s -> item(s, p, sets).seconds()).sum();
     }
 
-    private static int minutes(List<Item> items) {
+    /** Warm-up plus the time of all items, rounded up. */
+    static int minutes(List<Item> items) {
         int seconds = WARMUP_SECONDS + items.stream().mapToInt(Item::seconds).sum();
         return (seconds + 59) / 60;
     }

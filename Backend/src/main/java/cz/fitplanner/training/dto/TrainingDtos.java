@@ -4,8 +4,16 @@ import cz.fitplanner.profile.entity.ExperienceLevel;
 import cz.fitplanner.profile.entity.Goal;
 import cz.fitplanner.training.entity.DayType;
 import cz.fitplanner.training.entity.ExerciseRole;
+import cz.fitplanner.training.entity.PlanSource;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /** API shapes of the training module. Names and titles are Czech. */
 public final class TrainingDtos {
@@ -14,20 +22,111 @@ public final class TrainingDtos {
     }
 
     /**
-     * Reps are null for TIMED and CARDIO. durationSeconds is per set (TIMED) or the whole block (CARDIO), null for
-     * rep-based exercises. Full exercise description: GET /api/exercises/{exerciseId}.
+     * id identifies the item in its workout. Reps are null for TIMED and CARDIO. durationSeconds is per set (TIMED)
+     * or the whole block (CARDIO), null for rep-based exercises. Full description: GET /api/exercises/{exerciseId}.
      */
-    public record ExerciseItem(int exerciseId, String name, List<String> muscles, ExerciseRole role, int sets,
+    public record ExerciseItem(long id, int exerciseId, String name, List<String> muscles, ExerciseRole role, int sets,
                                Integer repsMin, Integer repsMax, int restSeconds, Integer durationSeconds) {
     }
 
-    /** weekday is ISO (1 = Monday), index the 1-based position in the week. */
-    public record DayResponse(int index, int weekday, DayType type, String title, int estimatedMinutes,
-                              List<ExerciseItem> exercises) {
+    /** weekday is ISO (1 = Monday). type is null for workouts added by the user, focus only set by the user. */
+    public record DayResponse(long id, int index, int weekday, DayType type, String title, String focus,
+                              int estimatedMinutes, List<ExerciseItem> exercises) {
     }
 
-    /** level, goal, daysPerWeek and workoutMinutes are the settings the plan was generated from. */
-    public record PlanResponse(long id, Instant createdAt, ExperienceLevel level, Goal goal, int daysPerWeek,
-                               int workoutMinutes, String setup, String setupTitle, List<DayResponse> days) {
+    /**
+     * The user's current plan. Workouts are sorted by weekday, then creation. level, goal, daysPerWeek,
+     * workoutMinutes and setup are the settings a generated plan was made from, null on manual plans.
+     */
+    public record PlanResponse(long id, PlanSource source, Instant createdAt, ExperienceLevel level, Goal goal,
+                               Integer daysPerWeek, Integer workoutMinutes, String setup, String setupTitle,
+                               List<DayResponse> days) {
+    }
+
+    /** Settings a plan is generated from. Same meaning as the goals of the profile. */
+    public record PlanSettings(
+            @NotNull(message = "Vyberte hlavní cíl.")
+            Goal goal,
+            @NotNull(message = "Vyberte tréninkovou úroveň.")
+            ExperienceLevel level,
+            @NotNull(message = "Zadejte počet tréninků týdně.")
+            @Min(value = 1, message = "Počet tréninků týdně musí být 1 až 7.")
+            @Max(value = 7, message = "Počet tréninků týdně musí být 1 až 7.")
+            Integer workoutsPerWeek,
+            @NotNull(message = "Zadejte délku tréninku.")
+            @Min(value = 15, message = "Délka tréninku musí být 15 až 240 minut.")
+            @Max(value = 240, message = "Délka tréninku musí být 15 až 240 minut.")
+            Integer workoutMinutes,
+            @NotNull(message = "Vyberte alespoň jedno vybavení.")
+            Set<@NotNull(message = "Neplatné vybavení.") Integer> equipmentIds,
+            boolean gymAccess) {
+    }
+
+    /**
+     * empty = a manual plan without workouts. Otherwise a plan is generated from settings, or from the profile when
+     * settings are missing. The new plan replaces the current one, which stays stored but is no longer shown.
+     */
+    public record CreatePlanRequest(
+            boolean empty,
+            @Valid PlanSettings settings) {
+    }
+
+    public record DayRequest(
+            @NotBlank(message = "Zadejte název tréninku.")
+            @Size(max = 100, message = "Název tréninku může mít nejvýše 100 znaků.")
+            String name,
+            @NotNull(message = "Vyberte den.")
+            @Min(value = 1, message = "Den musí být 1 až 7.")
+            @Max(value = 7, message = "Den musí být 1 až 7.")
+            Integer weekday,
+            @Size(max = 200, message = "Zaměření může mít nejvýše 200 znaků.")
+            String focus) {
+    }
+
+    /** REPS = sets x reps, TIMED = sets x seconds, CARDIO = one block of seconds. */
+    public enum ExerciseKind {
+        REPS, TIMED, CARDIO
+    }
+
+    /** Which fields are required depends on the exercise: reps, or durationSeconds (sets as well unless cardio). */
+    public record Prescription(
+            @Min(value = 1, message = "Série musí být 1 až 10.")
+            @Max(value = 10, message = "Série musí být 1 až 10.")
+            Integer sets,
+            @Min(value = 1, message = "Opakování musí být 1 až 100.")
+            @Max(value = 100, message = "Opakování musí být 1 až 100.")
+            Integer repsMin,
+            @Min(value = 1, message = "Opakování musí být 1 až 100.")
+            @Max(value = 100, message = "Opakování musí být 1 až 100.")
+            Integer repsMax,
+            @Min(value = 0, message = "Pauza musí být 0 až 600 sekund.")
+            @Max(value = 600, message = "Pauza musí být 0 až 600 sekund.")
+            Integer restSeconds,
+            @Min(value = 5, message = "Délka musí být nejméně 5 sekund.")
+            @Max(value = 10800, message = "Délka může být nejvýše 3 hodiny.")
+            Integer durationSeconds) {
+    }
+
+    public record AddExerciseRequest(
+            @NotNull(message = "Vyberte cvik.")
+            Integer exerciseId,
+            @NotNull(message = "Vyberte typ cviku.")
+            ExerciseKind kind,
+            @NotNull(message = "Zadejte parametry cviku.")
+            @Valid Prescription prescription) {
+    }
+
+    public record UpdateExerciseRequest(
+            @NotNull(message = "Zadejte parametry cviku.")
+            @Valid Prescription prescription) {
+    }
+
+    public enum Direction {
+        UP, DOWN
+    }
+
+    public record MoveExerciseRequest(
+            @NotNull(message = "Zadejte směr.")
+            Direction direction) {
     }
 }

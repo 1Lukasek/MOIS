@@ -24,7 +24,10 @@ import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Generated weekly plan of a user, with a snapshot of the settings it was generated from. */
+/**
+ * Weekly plan of a user. level, goal, daysPerWeek, workoutMinutes and setup are the settings a generated plan was
+ * made from, null for manual plans. Columns added later are nullable so that plans stored earlier stay readable.
+ */
 @Entity
 @Table(name = "training_plan", indexes = @Index(name = "idx_plan_user_status", columnList = "user_id, status"))
 @Getter
@@ -39,6 +42,11 @@ public class TrainingPlan {
     /** Account id (users.id), no entity link to the auth module. */
     @Column(nullable = false)
     private Long userId;
+
+    /** Null on plans created before manual plans existed: all of them were generated. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private PlanSource source;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -56,9 +64,9 @@ public class TrainingPlan {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private Goal goal;
 
-    private int daysPerWeek;
+    private Integer daysPerWeek;
 
-    private int workoutMinutes;
+    private Integer workoutMinutes;
 
     /** Key of the equipment setup the templates were picked for, e.g. GYM. */
     private String setup;
@@ -67,4 +75,9 @@ public class TrainingPlan {
     @OrderBy("dayIndex")
     @BatchSize(size = 20)
     private List<PlanDay> days = new ArrayList<>();
+
+    /** Workouts the user has not deleted. */
+    public List<PlanDay> activeDays() {
+        return days.stream().filter(d -> d.getDeletedAt() == null).toList();
+    }
 }

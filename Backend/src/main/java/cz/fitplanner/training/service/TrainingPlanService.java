@@ -2,72 +2,78 @@ package cz.fitplanner.training.service;
 
 import cz.fitplanner.common.ApiException;
 import cz.fitplanner.exercises.dto.ExerciseDtos.ExerciseSummary;
-import cz.fitplanner.exercises.dto.ExerciseDtos.Named;
 import cz.fitplanner.exercises.service.ExerciseService;
 import cz.fitplanner.profile.dto.ProfileDtos.Goals;
 import cz.fitplanner.profile.service.ProfileService;
-import cz.fitplanner.training.dto.TrainingDtos.DayResponse;
-import cz.fitplanner.training.dto.TrainingDtos.ExerciseItem;
+import cz.fitplanner.training.dto.TrainingDtos.CreatePlanRequest;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
+import cz.fitplanner.training.dto.TrainingDtos.PlanSettings;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
+import cz.fitplanner.training.entity.PlanSource;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
-import cz.fitplanner.training.service.TemplateCatalog.Setup;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * The user's plan: one current plan. A new plan replaces it and deleting it removes it from sight, but the old plan
+ * is never erased (status ARCHIVED), so that statistics built on it stay right.
+ */
 @Service
 @RequiredArgsConstructor
 public class TrainingPlanService {
 
-    static final String MISSING_EXERCISE = "Cvik už není v katalogu";
+    static final String NO_PLAN = "Zatím nemáte žádný plán.";
 
     private final ProfileService profileService;
     private final ExerciseService exerciseService;
     private final TemplateCatalog templates;
     private final PlanGenerator generator;
     private final TrainingPlanRepository plans;
-
-    /** Generates a plan from the user's profile and makes it the active one; the previous plan is archived. */
-    @Transactional
-    public PlanResponse generate(long userId) {
-        Goals goals = profileService.get(userId).goals();
-        requireComplete(goals);
-
-        Map<Integer, ExerciseSummary> catalog = exerciseService.summaries(templates.exerciseIds());
-        if (catalog.isEmpty()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Katalog cviků se ještě načítá, zkuste to za chvíli.");
-        }
-        PlanGenerator.Plan generated = generator.generate(
-                new PlanGenerator.Request(goals.level(), goals.goal(), goals.workoutsPerWeek(),
-                        goals.workoutMinutes(), goals.gymAccess(), goals.equipmentIds()),
-                catalog::containsKey);
-
-        plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE).forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
-        TrainingPlan saved = plans.save(toEntity(userId, goals, generated));
-        return toResponse(saved, catalog);
-    }
+    private final PlanMapper mapper;
 
     @Transactional(readOnly = true)
-    public PlanResponse active(long userId) {
-        TrainingPlan plan = plans.findFirstByUserIdAndStatusOrderByCreatedAtDesc(userId, PlanStatus.ACTIVE)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tréninkový plán zatím nebyl vytvořen."));
-        Set<Integer> ids = new HashSet<>();
-        plan.getDays().forEach(d -> d.getExercises().forEach(e -> ids.add(e.getExerciseId())));
-        return toResponse(plan, exerciseService.summaries(ids));
+    public PlanResponse current(long userId) {
+        return mapper.toResponse(plans.findFirstByUserIdAndStatusOrderByCreatedAtDescIdDesc(userId, PlanStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NO_PLAN)));
     }
 
-    private static void requireComplete(Goals g) {
+    /** Creates the plan and archives the current one. A plan that cannot be created leaves the current one alone. */
+    @Transactional
+    public PlanResponse create(long userId, CreatePlanRequest request) {
+        TrainingPlan plan = request.empty()
+                ? new TrainingPlan()
+                : generated(request.settings() != null ? request.settings() : profileSettings(userId));
+        plan.setSource(request.empty() ? PlanSource.MANUAL : PlanSource.GENERATED);
+        plan.setUserId(userId);
+        archiveCurrent(userId);
+        plan.setStatus(PlanStatus.ACTIVE);
+        return mapper.toResponse(plans.save(plan));
+    }
+
+    /** Hides the current plan, it stays stored. */
+    @Transactional
+    public void delete(long userId) {
+        List<TrainingPlan> current = plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE);
+        if (current.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, NO_PLAN);
+        }
+        current.forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
+    }
+
+    private void archiveCurrent(long userId) {
+        plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE).forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
+    }
+
+    private PlanSettings profileSettings(long userId) {
+        Goals g = profileService.get(userId).goals();
         List<String> missing = new ArrayList<>();
         if (g.goal() == null) {
             missing.add("hlavní cíl");
@@ -88,15 +94,29 @@ public class TrainingPlanService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Pro vytvoření plánu doplňte: " + String.join(", ", missing) + ".");
         }
+        return new PlanSettings(g.goal(), g.level(), g.workoutsPerWeek(), g.workoutMinutes(), g.equipmentIds(),
+                g.gymAccess());
     }
 
-    private static TrainingPlan toEntity(long userId, Goals goals, PlanGenerator.Plan generated) {
+    private TrainingPlan generated(PlanSettings s) {
+        if (!s.gymAccess() && s.equipmentIds().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vyberte alespoň jedno vybavení.");
+        }
+        Map<Integer, ExerciseSummary> catalog = exerciseService.summaries(templates.exerciseIds());
+        if (catalog.isEmpty()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Katalog cviků se ještě načítá, zkuste to za chvíli.");
+        }
+        PlanGenerator.Plan generated = generator.generate(
+                new PlanGenerator.Request(s.level(), s.goal(), s.workoutsPerWeek(), s.workoutMinutes(),
+                        s.gymAccess(), s.equipmentIds()),
+                catalog::containsKey);
+
         TrainingPlan plan = new TrainingPlan();
-        plan.setUserId(userId);
-        plan.setLevel(goals.level());
-        plan.setGoal(goals.goal());
-        plan.setDaysPerWeek(goals.workoutsPerWeek());
-        plan.setWorkoutMinutes(goals.workoutMinutes());
+        plan.setLevel(s.level());
+        plan.setGoal(s.goal());
+        plan.setDaysPerWeek(s.workoutsPerWeek());
+        plan.setWorkoutMinutes(s.workoutMinutes());
         plan.setSetup(generated.setup().key());
         for (PlanGenerator.Day d : generated.days()) {
             PlanDay day = new PlanDay();
@@ -104,6 +124,7 @@ public class TrainingPlanService {
             day.setDayIndex(d.index());
             day.setWeekday(d.weekday());
             day.setDayType(d.type());
+            day.setName(d.type().title());
             day.setEstimatedMinutes(d.estimatedMinutes());
             int order = 0;
             for (PlanGenerator.Item i : d.items()) {
@@ -122,25 +143,5 @@ public class TrainingPlanService {
             plan.getDays().add(day);
         }
         return plan;
-    }
-
-    private PlanResponse toResponse(TrainingPlan plan, Map<Integer, ExerciseSummary> catalog) {
-        List<DayResponse> days = plan.getDays().stream()
-                .map(d -> new DayResponse(d.getDayIndex(), d.getWeekday(), d.getDayType(), d.getDayType().title(),
-                        d.getEstimatedMinutes(),
-                        d.getExercises().stream().map(e -> toItem(e, catalog.get(e.getExerciseId()))).toList()))
-                .toList();
-        String setupTitle = templates.setups().stream()
-                .filter(s -> s.key().equals(plan.getSetup())).map(Setup::title).findFirst()
-                .orElse(plan.getSetup());
-        return new PlanResponse(plan.getId(), plan.getCreatedAt(), plan.getLevel(), plan.getGoal(),
-                plan.getDaysPerWeek(), plan.getWorkoutMinutes(), plan.getSetup(), setupTitle, days);
-    }
-
-    private static ExerciseItem toItem(PlanExercise e, ExerciseSummary summary) {
-        return new ExerciseItem(e.getExerciseId(),
-                summary == null ? MISSING_EXERCISE : summary.name(),
-                summary == null ? List.of() : summary.muscles().stream().map(Named::name).toList(),
-                e.getRole(), e.getSets(), e.getRepsMin(), e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds());
     }
 }

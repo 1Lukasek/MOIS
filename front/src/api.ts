@@ -104,8 +104,16 @@ export type ProfileGoals = {
 
 export type ExerciseRole = "MAIN" | "ACCESSORY" | "TIMED" | "CARDIO";
 
-/** Reps are null for TIMED and CARDIO. durationSeconds is per set (TIMED) or the whole block (CARDIO). */
+export type PlanSource = "GENERATED" | "MANUAL";
+
+/** REPS = sets x reps, TIMED = sets x seconds, CARDIO = one block of minutes. */
+export type ExerciseKind = "REPS" | "TIMED" | "CARDIO";
+
+export type Direction = "UP" | "DOWN";
+
+/** id identifies the item in its workout. Reps are null for TIMED and CARDIO. durationSeconds is per set (TIMED) or the whole block (CARDIO). */
 export type PlanExercise = {
+  id: number;
   exerciseId: number;
   name: string;
   muscles: string[];
@@ -117,27 +125,67 @@ export type PlanExercise = {
   durationSeconds: number | null;
 };
 
-/** weekday is ISO (1 = Monday), index the 1-based position in the week. */
+/** weekday is ISO (1 = Monday), several workouts can share one. type and focus are null unless set by the plan or user. */
 export type PlanDay = {
+  id: number;
   index: number;
   weekday: number;
-  type: string;
+  type: string | null;
   title: string;
+  focus: string | null;
   estimatedMinutes: number;
   exercises: PlanExercise[];
 };
 
-/** level, goal, daysPerWeek and workoutMinutes are the settings the plan was generated from. */
+/** The user's current plan. Workouts come sorted by weekday. level, goal, daysPerWeek, workoutMinutes and setup are the settings a generated plan was made from, null on manual plans. */
 export type TrainingPlan = {
   id: number;
+  source: PlanSource;
   createdAt: string;
-  level: ExperienceLevel;
-  goal: Goal;
-  daysPerWeek: number;
-  workoutMinutes: number;
-  setup: string;
-  setupTitle: string;
+  level: ExperienceLevel | null;
+  goal: Goal | null;
+  daysPerWeek: number | null;
+  workoutMinutes: number | null;
+  setup: string | null;
+  setupTitle: string | null;
   days: PlanDay[];
+};
+
+/** Settings a plan is generated from, same meaning as the goals of the profile. */
+export type PlanSettings = {
+  goal: Goal;
+  level: ExperienceLevel;
+  workoutsPerWeek: number;
+  workoutMinutes: number;
+  equipmentIds: number[];
+  gymAccess: boolean;
+};
+
+/** empty = manual plan without workouts. Otherwise settings (or the profile when null) are used. The new plan replaces the current one. */
+export type CreatePlanRequest = {
+  empty: boolean;
+  settings: PlanSettings | null;
+};
+
+export type WorkoutRequest = {
+  name: string;
+  weekday: number;
+  focus: string | null;
+};
+
+/** Required fields depend on the exercise: reps, or durationSeconds (and sets unless cardio). */
+export type Prescription = {
+  sets: number | null;
+  repsMin: number | null;
+  repsMax: number | null;
+  restSeconds: number | null;
+  durationSeconds: number | null;
+};
+
+export type AddExerciseRequest = {
+  exerciseId: number;
+  kind: ExerciseKind;
+  prescription: Prescription;
 };
 
 export class ApiError extends Error {
@@ -261,19 +309,68 @@ export function saveGoals(token: string, goals: ProfileGoals): Promise<ProfileGo
   }).then((profile) => profile.goals);
 }
 
-/** The active plan, or null if the user has none yet. */
-export async function getTrainingPlan(token: string): Promise<TrainingPlan | null> {
+const planPath = "/api/training/plan";
+
+function json(method: string, body: unknown): RequestInit {
+  return { method, body: JSON.stringify(body) };
+}
+
+/** The current plan, or null when the user has none. */
+export async function getPlan(token: string): Promise<TrainingPlan | null> {
   try {
-    return await request<TrainingPlan>("/api/training/plan", token);
+    return await request<TrainingPlan>(planPath, token);
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 404) return null;
     throw cause;
   }
 }
 
-/** Generates a new plan from the saved profile; the previous plan is archived. */
-export function generateTrainingPlan(token: string): Promise<TrainingPlan> {
-  return request("/api/training/plan", token, { method: "POST" });
+/** The new plan replaces the current one, which stays stored but is no longer shown. */
+export function createPlan(token: string, body: CreatePlanRequest): Promise<TrainingPlan> {
+  return request(planPath, token, json("POST", body));
+}
+
+export function deletePlan(token: string): Promise<void> {
+  return request(planPath, token, { method: "DELETE" });
+}
+
+export function addWorkout(token: string, body: WorkoutRequest): Promise<TrainingPlan> {
+  return request(`${planPath}/days`, token, json("POST", body));
+}
+
+export function updateWorkout(token: string, dayId: number, body: WorkoutRequest): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}`, token, json("PUT", body));
+}
+
+export function deleteWorkout(token: string, dayId: number): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}`, token, { method: "DELETE" });
+}
+
+export function addPlanExercise(token: string, dayId: number, body: AddExerciseRequest): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises`, token, json("POST", body));
+}
+
+export function updatePlanExercise(
+  token: string,
+  dayId: number,
+  itemId: number,
+  prescription: Prescription,
+): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises/${itemId}`, token, json("PUT", { prescription }));
+}
+
+export function deletePlanExercise(token: string, dayId: number, itemId: number): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises/${itemId}`, token, { method: "DELETE" });
+}
+
+/** Swaps the exercise with its neighbour; at either end nothing changes. */
+export function movePlanExercise(
+  token: string,
+  dayId: number,
+  itemId: number,
+  direction: Direction,
+): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises/${itemId}/move`, token, json("POST", { direction }));
 }
 
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {

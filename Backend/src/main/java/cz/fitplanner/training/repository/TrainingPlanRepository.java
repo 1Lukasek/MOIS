@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TrainingPlanRepository extends JpaRepository<TrainingPlan, Long> {
 
-    Optional<TrainingPlan> findFirstByUserIdAndStatusOrderByCreatedAtDesc(Long userId, PlanStatus status);
+    Optional<TrainingPlan> findFirstByUserIdAndStatusOrderByCreatedAtDescIdDesc(Long userId, PlanStatus status);
 
     List<TrainingPlan> findAllByUserIdAndStatus(Long userId, PlanStatus status);
 }

@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -51,4 +52,7 @@ public class PlanExercise {
 
     /** Seconds per set (TIMED) or in total (CARDIO), null for rep-based exercises. */
     private Integer durationSeconds;
+
+    /** Set when the user removes the exercise: it disappears from the app but stays stored. */
+    private Instant deletedAt;
 }
