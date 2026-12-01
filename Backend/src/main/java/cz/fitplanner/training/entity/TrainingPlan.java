@@ -71,6 +71,19 @@ public class TrainingPlan {
     /** Key of the equipment setup the templates were picked for, e.g. GYM. */
     private String setup;
 
+    /** Title of a saved plan, null on the others. */
+    @Column(length = 100)
+    private String name;
+
+    /** When the plan stopped being the current one (replaced or deleted), null while it is. */
+    private Instant endedAt;
+
+    /** Set on a copy the user saved for later: such a plan is a template and never the current one. */
+    private Instant savedAt;
+
+    /** Set when the user deletes the plan: it leaves every list and can't be picked, but stays stored. */
+    private Instant deletedAt;
+
     @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dayIndex")
     @BatchSize(size = 20)

@@ -8,12 +8,14 @@ import cz.fitplanner.profile.service.ProfileService;
 import cz.fitplanner.training.dto.TrainingDtos.CreatePlanRequest;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
 import cz.fitplanner.training.dto.TrainingDtos.PlanSettings;
+import cz.fitplanner.training.dto.TrainingDtos.PreviousPlan;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanSource;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,9 +25,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The user's plan: one current plan. A new plan replaces it and deleting it removes it from sight, but the old plan
- * is never erased (status ARCHIVED), so that statistics built on it stay right. Neither works while a workout of the
- * plan is locked by ticks of this week (see {@link WorkoutLock}).
+ * The user's plan: one current plan. A new plan replaces it, and the old one ends (it goes to the history), is saved
+ * as well, or is deleted, as the user chooses. Deleting the plan removes it for good from the user's view. Nothing is
+ * erased, so that statistics built on it stay right; what was done under a plan lives on as workout records.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,7 +41,7 @@ public class TrainingPlanService {
     private final PlanGenerator generator;
     private final TrainingPlanRepository plans;
     private final PlanMapper mapper;
-    private final WorkoutLock lock;
+    private final PlanLibraryService library;
 
     @Transactional(readOnly = true)
     public PlanResponse current(long userId) {
@@ -47,30 +49,54 @@ public class TrainingPlanService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NO_PLAN)));
     }
 
-    /** Creates the plan and archives the current one. A plan that cannot be created leaves the current one alone. */
+    /**
+     * Creates the new plan and retires the current one. A plan that cannot be created leaves the current one alone.
+     * The new plan is a copy of a saved or finished plan, or rebuilt from a past week, or empty, or generated.
+     */
     @Transactional
     public PlanResponse create(long userId, CreatePlanRequest request) {
         List<TrainingPlan> current = plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE);
-        lock.requirePlanUnlocked(userId, current);
-        TrainingPlan plan = request.empty()
-                ? new TrainingPlan()
-                : generated(request.settings() != null ? request.settings() : profileSettings(userId));
-        plan.setSource(request.empty() ? PlanSource.MANUAL : PlanSource.GENERATED);
+        TrainingPlan plan;
+        if (request.fromPlanId() != null) {
+            plan = library.copyOf(userId, request.fromPlanId());
+        } else if (request.fromWeek() != null) {
+            plan = library.fromWeek(userId, request.fromWeek());
+        } else {
+            plan = request.empty()
+                    ? new TrainingPlan()
+                    : generated(request.settings() != null ? request.settings() : profileSettings(userId));
+            plan.setSource(request.empty() ? PlanSource.MANUAL : PlanSource.GENERATED);
+        }
         plan.setUserId(userId);
-        current.forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
+        retire(current, request.previous(), request.savedName());
         plan.setStatus(PlanStatus.ACTIVE);
         return mapper.toResponse(plans.save(plan));
     }
 
-    /** Hides the current plan, it stays stored. */
+    /** Removes the current plan for good from the user's view; it stays stored. */
     @Transactional
     public void delete(long userId) {
         List<TrainingPlan> current = plans.findAllByUserIdAndStatus(userId, PlanStatus.ACTIVE);
         if (current.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, NO_PLAN);
         }
-        lock.requirePlanUnlocked(userId, current);
-        current.forEach(p -> p.setStatus(PlanStatus.ARCHIVED));
+        retire(current, PreviousPlan.DELETE, null);
+    }
+
+    /** The plan stops being the current one: it ends (default), ends and is saved too, or is deleted. */
+    private void retire(List<TrainingPlan> current, PreviousPlan previous, String savedName) {
+        PreviousPlan how = previous == null ? PreviousPlan.FINISH : previous;
+        Instant now = Instant.now();
+        for (TrainingPlan plan : current) {
+            if (how == PreviousPlan.SAVE) {
+                library.keepCopy(plan, savedName);
+            }
+            plan.setStatus(PlanStatus.ARCHIVED);
+            plan.setEndedAt(now);
+            if (how == PreviousPlan.DELETE) {
+                plan.setDeletedAt(now);
+            }
+        }
     }
 
     private PlanSettings profileSettings(long userId) {

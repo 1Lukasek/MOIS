@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Edits of the user's current plan: workouts (at most one per weekday) and the exercises in them. Works the
  * same on generated and manual plans. Deleting a workout or an exercise only hides it, the data stays stored.
- * A workout with exercises ticked off this week is locked against every change (see {@link WorkoutLock}).
+ * Today's workout is locked against every change once an exercise has been ticked off today (see {@link WorkoutLock}).
  * Every method returns the whole updated plan.
  */
 @Service
@@ -46,6 +46,7 @@ public class PlanEditService {
     public PlanResponse addDay(long userId, DayRequest request) {
         TrainingPlan plan = plan(userId);
         requireFreeWeekday(plan, request.weekday(), null);
+        lock.requireWeekdayUnlocked(plan.getUserId(), request.weekday());
         PlanDay day = new PlanDay();
         day.setPlan(plan);
         day.setDayIndex(plan.getDays().stream().mapToInt(PlanDay::getDayIndex).max().orElse(0) + 1);
@@ -59,6 +60,7 @@ public class PlanEditService {
         TrainingPlan plan = plan(userId);
         PlanDay day = editableDay(plan, dayId);
         requireFreeWeekday(plan, request.weekday(), day);
+        lock.requireWeekdayUnlocked(plan.getUserId(), request.weekday());
         applyDay(day, request);
         return respond(plan);
     }
