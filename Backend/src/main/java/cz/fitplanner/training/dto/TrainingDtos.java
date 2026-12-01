@@ -6,11 +6,14 @@ import cz.fitplanner.training.entity.DayType;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanSource;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -48,19 +51,39 @@ public final class TrainingDtos {
                                List<DayResponse> days) {
     }
 
+    /** A set the user logged: how many reps with how many kg (null weight = body weight only). */
+    public record LoggedSet(int number, int reps, BigDecimal weightKg) {
+    }
+
+    /** What kind of personal best. */
+    public enum BestType {
+        /** The heaviest weight in a set. */
+        WEIGHT,
+        /** The best estimated one-rep max (Epley), weight x (1 + reps / 30). */
+        ONE_REP_MAX,
+        /** The most reps in a set with body weight only. */
+        REPS
+    }
+
+    /** A personal best set in a workout: value beats previous, the best of all the earlier days. */
+    public record PersonalBest(BestType type, double value, double previous) {
+    }
+
     /**
      * An exercise of a workout record as it was planned that day, and whether it is ticked off. exercise.id is the
-     * plan exercise it was copied from, the id that ticking refers to.
+     * plan exercise it was copied from, the id that ticking refers to. sets are what the user logged (empty when it
+     * is only ticked), bests the personal bests those sets set.
      */
-    public record LoggedExercise(ExerciseItem exercise, boolean done) {
+    public record LoggedExercise(ExerciseItem exercise, boolean done, List<LoggedSet> sets, List<PersonalBest> bests) {
     }
 
     /**
      * A workout as it was done on a date: copied from the plan when its first exercise was ticked off and kept apart
      * from it, so later changes to the plan don't touch it. planDayId is the plan workout it was copied from.
+     * volumeKg is reps times weight over the logged sets.
      */
     public record WorkoutRecord(long id, LocalDate date, Long planDayId, String title, int estimatedMinutes,
-                                List<LoggedExercise> exercises) {
+                                double volumeKg, List<LoggedExercise> exercises) {
     }
 
     /**
@@ -140,6 +163,36 @@ public final class TrainingDtos {
 
     /** What can start a new plan: saved plans, followed ones (the latest first) and past weeks. */
     public record LibraryResponse(List<PlanSummary> saved, List<PlanSummary> finished, List<WeekSummary> weeks) {
+    }
+
+    /**
+     * One workout in the history: what was done on a day. setsDone adds up the planned sets of the exercises that
+     * were ticked off, cardio has none. volumeKg is reps times weight over the logged sets, 0 when none were logged.
+     */
+    public record HistoryEntry(long id, LocalDate date, String title, int exercisesDone, int exercisesTotal,
+                               int setsDone, double volumeKg) {
+    }
+
+    /** One set to log: reps and the weight in kg (empty for body weight only). */
+    public record SetInput(
+            @NotNull(message = "Zadejte počet opakování.")
+            @Min(value = 1, message = "Opakování musí být 1 až 100.")
+            @Max(value = 100, message = "Opakování musí být 1 až 100.")
+            Integer reps,
+            @DecimalMin(value = "0", message = "Váha nesmí být záporná.")
+            @DecimalMax(value = "1000", message = "Váha může být nejvýše 1000 kg.")
+            BigDecimal weightKg) {
+    }
+
+    /** The sets of an exercise on a day. They replace the ones logged before; an empty list takes them back. */
+    public record LogSetsRequest(
+            @NotNull(message = "Zadejte série.")
+            @Size(max = 20, message = "Cvik může mít nejvýše 20 sérií.")
+            List<@Valid SetInput> sets) {
+    }
+
+    /** What the user did in an exercise the last time before a day, to start from. date is null if never. */
+    public record LastSets(LocalDate date, List<LoggedSet> sets) {
     }
 
     public record SavePlanRequest(

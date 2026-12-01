@@ -26,8 +26,12 @@ import {
 } from "./api";
 import { Button, Icon, type IconName } from "./ui";
 import { GoalsFields, defaultGoals, goalLabels, levelLabels, toDraft, toGoals, type GoalsDraft } from "./goals";
-import { ConfirmModal, ExerciseModal, NewPlanModal, SavePlanModal, WorkoutModal } from "./PlanModals";
+import { ConfirmModal, ExerciseModal, NewPlanModal, SavePlanModal, SetsModal, WorkoutModal } from "./PlanModals";
 import { useDayProgress, useTrainingPlan } from "./plans";
+import { useHistory } from "./history";
+import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
+import { LoggedSetsInfo } from "./sets";
+import type { LoggedSet, PersonalBest } from "./api";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
   if (!items.length) return empty ? <p>{empty}</p> : null;
@@ -100,6 +104,8 @@ type PlanDialog =
   | { kind: "new-plan" }
   | { kind: "delete-plan" }
   | { kind: "save-plan" }
+  | { kind: "delete-record"; id: number; title: string; date: string }
+  | { kind: "sets"; item: PlanExercise; date: string; current: LoggedSet[] }
   | { kind: "workout"; workout: Workout | null }
   | { kind: "delete-workout"; workout: Workout }
   | { kind: "add-exercise"; exercise: ExerciseSummary }
@@ -111,6 +117,11 @@ type PlanDialog =
 function plural(count: number, one: string, few: string, many: string): string {
   if (count === 1) return one;
   return count >= 2 && count <= 4 ? few : many;
+}
+
+/** Only exercises with reps have sets to log, timed ones and cardio don't. */
+function isRepBased(exercise: PlanExercise): boolean {
+  return exercise.role === "MAIN" || exercise.role === "ACCESSORY";
 }
 
 function formatPrescription(exercise: PlanExercise): string {
@@ -457,13 +468,13 @@ const darkThemeClasses = [
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
   "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
   "[&_:is(.donut,.calorie-ring)]:after:bg-[#211d28]!",
-  "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span)]:text-slate-100!",
-  "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.chart-y,.chart-labels,.legend,.bar-chart_span,.text-slate-600,.text-slate-700)]:text-slate-300!",
-  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action,.pick-banner,.library-card_div>span,.library-tag)]:text-violet-300!",
+  "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span,.history-row_span:first-child)]:text-slate-100!",
+  "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.chart-y,.chart-labels,.legend,.bar-chart_span,.text-slate-600,.text-slate-700,.sets-head,.sets-label,.modal-field>span,.detail-stats_span,.rest-pill)]:text-slate-300!",
+  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action,.pick-banner,.library-card_div>span,.library-tag,.chip-options_input:checked+span)]:text-violet-300!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:text-violet-200!",
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
-  "[&_:is(.outline-small.danger,.row-action.danger,.plan-error,.modal-error)]:text-red-300!",
+  "[&_:is(.outline-small.danger,.row-action.danger,.plan-error,.modal-error)]:text-red-300! [&_.history-row_span.partial]:text-amber-300!",
   "[&_.line-chart]:bg-[repeating-linear-gradient(to_bottom,#433c4e_0_1px,transparent_1px_63px)]!",
 ].join(" ");
 
@@ -527,6 +538,12 @@ function App() {
   const [howTo, setHowTo] = useState<Record<number, string>>({});
   const [openHowTo, setOpenHowTo] = useState<number | null>(null);
   const training = useTrainingPlan(authSession?.token ?? null, activePage === "workouts" || activePage === "dashboard", signOut);
+  const workoutHistory = useHistory(authSession?.token ?? null, activePage === "workouts", signOut);
+  const historyRecord = workoutHistory.record;
+  const recordDone = historyRecord ? historyRecord.exercises.filter((logged) => logged.done).length : 0;
+  const recordSets = historyRecord
+    ? historyRecord.exercises.filter((logged) => logged.done && logged.exercise.role !== "CARDIO").reduce((total, logged) => total + logged.exercise.sets, 0)
+    : 0;
   const plan = training.plan;
   const workouts = useMemo(() => (plan ? toWorkouts(plan) : []), [plan]);
   const selectedWorkout = workouts.find((item) => item.id === selectedWorkoutId) ?? null;
@@ -542,8 +559,8 @@ function App() {
   const nextWorkout = workouts.find((item) => item.weekday > dayWeekday) ?? workouts[0] ?? null;
   const doneIds = new Set(progress?.doneItemIds ?? []);
   const shownRows = record
-    ? record.exercises.map(({ exercise }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s` }))
-    : dayWorkout?.exercises ?? [];
+    ? record.exercises.map(({ exercise, sets, bests }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests }))
+    : (dayWorkout?.exercises ?? []).map((row) => ({ ...row, sets: [] as LoggedSet[], bests: [] as PersonalBest[] }));
   const shownTitle = record?.title ?? dayWorkout?.title ?? "";
   const shownMinutes = record ? record.estimatedMinutes : dayWorkout?.minutes ?? 0;
   const shownSets = record
@@ -564,6 +581,9 @@ function App() {
   useEffect(() => {
     if (activePage === "workouts") void training.refresh();
   }, [activePage]);
+  useEffect(() => {
+    if (activePage !== "workouts" || workoutTab !== "history") workoutHistory.closeRecord();
+  }, [activePage, workoutTab]);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryCategory, setLibraryCategory] = useState<number | null>(null);
@@ -776,6 +796,7 @@ function App() {
     setSelectedMeal(null);
     setMealEntries([]);
     training.reset();
+    workoutHistory.reset();
     setSelectedWorkoutId(null);
     setPickTarget(null);
     setDialog(null);
@@ -819,11 +840,6 @@ function App() {
         }
         setHowTo((current) => ({ ...current, [item.exerciseId]: howToFailed }));
       });
-  }
-
-  function openHistoryWorkout(title: string) {
-    const workout = workouts.find((item) => item.title === title);
-    if (workout) setSelectedWorkout(workout);
   }
 
   function startPicking(workout: Workout) {
@@ -878,6 +894,17 @@ function App() {
               setDialog(null);
             }
           }} />;
+      case "delete-record": {
+        const { id, title, date } = dialog;
+        return <ConfirmModal title="Smazat záznam" message={`Záznam tréninku „${title}“ z ${historyDate(date)} zmizí z historie. Plán se tím nezmění.`}
+          confirmLabel="Smazat záznam" busy={workoutHistory.busy} error={workoutHistory.error} onCancel={closeDialog}
+          onConfirm={async () => {
+            if (await workoutHistory.remove(id)) {
+              void training.refresh();
+              setDialog(null);
+            }
+          }} />;
+      }
       case "workout": {
         const editing = dialog.workout;
         const taken = workouts.filter((item) => item.id !== editing?.id).map((item) => item.weekday);
@@ -927,11 +954,23 @@ function App() {
       }
       case "untick": {
         const target = dialog.item;
-        return <ConfirmModal title="Odebrat odškrtnutí" message={`Cvik „${target.name}“ bude znovu neodškrtnutý.${progressDate === today ? " Když odebereš odškrtnutí všech cviků, trénink se odemkne pro úpravy." : ""}`}
+        return <ConfirmModal title="Odebrat odškrtnutí" message={`Cvik „${target.name}“ bude znovu neodškrtnutý.${record?.exercises.find((entry) => entry.exercise.id === target.id)?.sets.length ? " Zapsané série se smažou." : ""}${progressDate === today ? " Když odebereš odškrtnutí všech cviků, trénink se odemkne pro úpravy." : ""}`}
           confirmLabel="Odebrat odškrtnutí" busy={false} error="" onCancel={closeDialog}
           onConfirm={() => {
             void toggleExercise(target.id, false);
             setDialog(null);
+          }} />;
+      }
+      case "sets": {
+        const { item, date, current } = dialog;
+        return <SetsModal token={authSession.token} exerciseId={item.exerciseId} date={date} exerciseName={item.name}
+          prescription={formatPrescription(item)} plannedSets={item.sets} plannedReps={item.repsMin ?? 10} current={current}
+          error={dayProgress.error} onCancel={closeDialog}
+          onSubmit={async (sets) => {
+            if (await dayProgress.logSets(item.id, sets)) {
+              if (activePage === "workouts") void training.refresh();
+              setDialog(null);
+            }
           }} />;
       }
       case "unlock": {
@@ -1148,7 +1187,8 @@ function App() {
                             {done && <Icon name="check" size={16} />}
                           </button>
                           <span className="exercise-number">{String(index + 1).padStart(2, "0")}</span>
-                          <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small></div>
+                          <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small><LoggedSetsInfo bests={exercise.bests} sets={exercise.sets} /></div>
+                          {isRepBased(exercise.item) && <button className="row-action" disabled={selectedDay > today || !progress} onClick={() => setDialog({ kind: "sets", item: exercise.item, date: progressDate, current: exercise.sets })} type="button">{exercise.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                           <strong className="exercise-weight">{exercise.rest ? `Pauza ${exercise.rest}` : ""}</strong>
                           {dayWorkout && <Button className="row-arrow" onClick={() => openWorkout(dayWorkout)}><Icon name="arrow" size={17} /></Button>}
                         </div>
@@ -1276,6 +1316,7 @@ function App() {
                         const item = exercise.item;
                         const done = doneIds.has(item.id);
                         const tickable = !detailFuture && progress !== null && (!record || (record.planDayId === selectedWorkout.id && record.exercises.some((logged) => logged.exercise.id === item.id)));
+                        const logged = tickable && record ? record.exercises.find((entry) => entry.exercise.id === item.id) : undefined;
                         return (
                           <div className={`detail-exercise with-check ${done ? "done" : ""}`} key={item.id}>
                             <button aria-label={`${done ? "Odebrat odškrtnutí" : "Odškrtnout"}: ${item.name}`} aria-pressed={done} className="check-button" disabled={!tickable} onClick={() => { if (done) setDialog({ kind: "untick", item }); else void toggleExercise(item.id, true); }} title={detailFuture ? "Cviky půjde odškrtávat až v den tréninku." : undefined} type="button">
@@ -1286,8 +1327,10 @@ function App() {
                               <strong>{item.name}</strong>
                               <span>{exercise.prescription}</span>
                               {item.muscles.length > 0 && <p>{item.muscles.join(" · ")}</p>}
+                              {logged && <LoggedSetsInfo bests={logged.bests} sets={logged.sets} />}
                               <div className="exercise-actions">
                                 <button className="row-action" onClick={() => toggleHowTo(item)} type="button">{openHowTo === item.id ? "Skrýt postup" : "Jak cvik provést"}</button>
+                                {isRepBased(item) && <button className="row-action" disabled={!tickable} onClick={() => setDialog({ kind: "sets", item, date: progressDate, current: logged?.sets ?? [] })} type="button">{logged?.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                                 {!selectedWorkout.locked && (
                                   <>
                                     <button aria-label="Posunout výš" className="row-action" disabled={training.busy || index === 0} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "UP")} type="button">↑</button>
@@ -1351,32 +1394,70 @@ function App() {
                     <div><span className="section-label">RYCHLÝ PŘEHLED</span><h2>Poslední tréninky</h2></div>
                     <Button className="ghost-button" onClick={() => setWorkoutTab("history")}>Celá historie <Icon name="arrow" size={16} /></Button>
                   </div>
-                  <div className="history-table">
-                    <div className="history-head"><span>Trénink</span><span>Datum</span><span>Objem</span><span>Trvání</span><span>Hodnocení</span></div>
-                    {[
-                      ["Hrudník & triceps", "14. října", "6 840 kg", "58 min", "Skvělý"],
-                      ["Nohy & core", "11. října", "9 240 kg", "72 min", "Dobrý"],
-                      ["Záda & biceps", "9. října", "7 120 kg", "64 min", "Skvělý"],
-                    ].map((row) => <Button className="history-row history-row-button" key={row[1]} onClick={() => openHistoryWorkout(row[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
-                  </div>
+                  {workoutHistory.items.length ? (
+                    <HistoryTable entries={workoutHistory.items.slice(0, 3)} onOpen={(id) => { setWorkoutTab("history"); void workoutHistory.openRecord(id); }} />
+                  ) : (
+                    <p className="workout-note">{workoutHistory.loaded ? "Zatím tu nic není. Trénink se tu objeví po prvním odškrtnutém cviku." : "Načítám…"}</p>
+                  )}
                 </div>
                 )}
               </>
             ) : workoutTab === "history" ? (
-              <article className="panel history-page">
-                <div className="panel-heading"><div><span className="section-label">TVŮJ PROGRES</span><h2>Historie tréninků</h2></div><span className="history-summary">12 tréninků za posledních 30 dní</span></div>
-                <div className="history-table">
-                  <div className="history-head"><span>Trénink</span><span>Datum</span><span>Objem</span><span>Trvání</span><span>Hodnocení</span></div>
-                  {[
-                    ["Hrudník & triceps", "14. října", "6 840 kg", "58 min", "Skvělý"],
-                    ["Nohy & core", "11. října", "9 240 kg", "72 min", "Dobrý"],
-                    ["Záda & biceps", "9. října", "7 120 kg", "64 min", "Skvělý"],
-                    ["Ramena & ruce", "6. října", "4 980 kg", "61 min", "Dobrý"],
-                    ["Hrudník & triceps", "3. října", "6 520 kg", "56 min", "Skvělý"],
-                    ["Nohy & core", "30. září", "8 940 kg", "69 min", "Dobrý"],
-                  ].map((row) => <Button className="history-row history-row-button" key={`${row[0]}-${row[1]}`} onClick={() => openHistoryWorkout(row[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
+              historyRecord ? (
+                <div className="workout-detail">
+                  <Button className="back-button" onClick={workoutHistory.closeRecord}><Icon name="arrow" size={16} /> Zpět na historii</Button>
+                  <article className="panel workout-detail-hero">
+                    <div className="detail-day">{weekdayShort(historyRecord.date)}</div>
+                    <div>
+                      <span className="section-label">{historyDate(historyRecord.date).toLocaleUpperCase("cs")}</span>
+                      <h2>{historyRecord.title}</h2>
+                      <p>{[...new Set(historyRecord.exercises.flatMap(({ exercise }) => exercise.muscles))].slice(0, 4).join(" · ")}</p>
+                    </div>
+                    <div className="detail-stats">
+                      <span><Icon name="dumbbell" size={16} />{recordDone} z {historyRecord.exercises.length} {historyRecord.exercises.length === 1 ? "cviku" : "cviků"}</span>
+                      <span><Icon name="activity" size={16} />{recordSets} {plural(recordSets, "série", "série", "sérií")}</span>
+                      {historyRecord.volumeKg > 0 && <span><Icon name="chart" size={16} />{volumeLabel(historyRecord.volumeKg)} objem</span>}
+                    </div>
+                  </article>
+                  <article className="panel workout-exercises-panel">
+                    <div className="panel-heading">
+                      <div><span className="section-label">ZAZNAMENANÝ TRÉNINK</span><h2>Seznam cviků</h2></div>
+                      <div className="workout-actions">
+                        <Button className="outline-small danger" onClick={() => setDialog({ kind: "delete-record", id: historyRecord.id, title: historyRecord.title, date: historyRecord.date })}>Smazat záznam</Button>
+                      </div>
+                    </div>
+                    <p className="workout-note">Tak, jak byl trénink naplánovaný v ten den. Pozdější změny plánu se ho netýkají.</p>
+                    {workoutHistory.error && <p className="plan-error" role="alert">{workoutHistory.error}</p>}
+                    <div className="detail-exercise-list">
+                      {historyRecord.exercises.map(({ exercise, done, sets, bests }, index) => (
+                        <div className={`detail-exercise with-check ${done ? "done" : ""}`} key={exercise.id}>
+                          <span aria-label={done ? "Hotovo" : "Nehotovo"} className="check-button" role="img">{done && <Icon name="check" size={16} />}</span>
+                          <span className="detail-exercise-number">{String(index + 1).padStart(2, "0")}</span>
+                          <div className="detail-exercise-main">
+                            <strong>{exercise.name}</strong>
+                            <span>{formatPrescription(exercise)}</span>
+                            {exercise.muscles.length > 0 && <p>{exercise.muscles.join(" · ")}</p>}
+                            <LoggedSetsInfo bests={bests} sets={sets} />
+                          </div>
+                          {exercise.role !== "CARDIO" && <span className="rest-pill"><Icon name="clock" size={14} /> Pauza {exercise.restSeconds} s</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </article>
                 </div>
-              </article>
+              ) : (
+                <article className="panel history-page">
+                  <div className="panel-heading"><div><span className="section-label">TVŮJ PROGRES</span><h2>Historie tréninků</h2></div><span className="history-summary">{workoutHistory.total > 0 ? `${workoutHistory.total} ${plural(workoutHistory.total, "trénink", "tréninky", "tréninků")} celkem` : ""}</span></div>
+                  {workoutHistory.error && <p className="plan-error" role="alert">{workoutHistory.error}</p>}
+                  {workoutHistory.loadingRecord && <p className="workout-note" role="status">Načítám trénink…</p>}
+                  {workoutHistory.loaded && workoutHistory.items.length === 0 ? (
+                    <div className="empty-workout"><span className="metric-icon purple"><Icon name="activity" /></span><h3>Zatím tu nic není</h3><p>Trénink se v historii objeví, jakmile odškrtneš první cvik.</p></div>
+                  ) : (
+                    <HistoryTable entries={workoutHistory.items} onOpen={(id) => void workoutHistory.openRecord(id)} />
+                  )}
+                  {workoutHistory.hasMore && <div className="history-more"><Button className="outline-small" disabled={workoutHistory.busy} onClick={() => void workoutHistory.loadMore()}>Zobrazit starší</Button></div>}
+                </article>
+              )
             ) : selectedExercise ? (
               <div className="workout-detail">
                 <Button className="back-button" onClick={() => setSelectedExercise(null)}><Icon name="arrow" size={16} /> Zpět do knihovny</Button>
