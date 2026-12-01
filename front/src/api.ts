@@ -125,7 +125,7 @@ export type PlanExercise = {
   durationSeconds: number | null;
 };
 
-/** weekday is ISO (1 = Monday), one workout per day. type and focus are null unless set by the plan or user. locked = an exercise of it is ticked off this week, so it can't be changed until the ticks are taken back or the week ends. */
+/** weekday is ISO (1 = Monday), one workout per day. type and focus are null unless set by the plan or user. locked = it is today's workout and an exercise of it is ticked off, so it can't be changed until the ticks are taken back or the day ends. */
 export type PlanDay = {
   id: number;
   index: number;
@@ -162,10 +162,54 @@ export type PlanSettings = {
   gymAccess: boolean;
 };
 
-/** empty = manual plan without workouts. Otherwise settings (or the profile when null) are used. The new plan replaces the current one. */
+/** What happens to the plan a new plan replaces: it ends and goes to the history, it ends and a copy is saved too, or it is deleted. */
+export type PreviousPlan = "FINISH" | "SAVE" | "DELETE";
+
+/**
+ * The new plan replaces the current one. It is a copy of the saved or finished plan fromPlanId, or is rebuilt from the
+ * workouts recorded in the week of fromWeek (any date in it), or is empty (a manual plan), or is generated from settings
+ * (or the profile when null), in this order. previous defaults to FINISH, savedName names the saved copy.
+ */
 export type CreatePlanRequest = {
   empty: boolean;
   settings: PlanSettings | null;
+  fromPlanId?: number | null;
+  fromWeek?: string | null;
+  previous?: PreviousPlan;
+  savedName?: string | null;
+};
+
+/** A saved or followed plan in the lists. name is set on saved plans, workoutTitles are in weekday order, workoutsDone counts the workouts recorded from the plan. */
+export type PlanSummary = {
+  id: number;
+  name: string | null;
+  source: PlanSource;
+  createdAt: string;
+  endedAt: string | null;
+  level: ExperienceLevel | null;
+  goal: Goal | null;
+  daysPerWeek: number | null;
+  workoutMinutes: number | null;
+  setupTitle: string | null;
+  workoutTitles: string[];
+  workoutsDone: number;
+};
+
+/** A past week with recorded workouts, weekStart is its Monday (YYYY-MM-DD). */
+export type WeekSummary = { weekStart: string; workouts: number; titles: string[] };
+
+/** What can start a new plan: saved plans, followed ones (latest first) and past weeks. */
+export type Library = { saved: PlanSummary[]; finished: PlanSummary[]; weeks: WeekSummary[] };
+
+/** One workout of the history. setsDone adds up the planned sets of the exercises that were ticked off. */
+export type HistoryEntry = {
+  id: number;
+  date: string;
+  title: string;
+  exercisesDone: number;
+  exercisesTotal: number;
+  setsDone: number;
+  volumeKg: number;
 };
 
 export type WorkoutRequest = {
@@ -335,6 +379,35 @@ export function deletePlan(token: string): Promise<void> {
   return request(planPath, token, { method: "DELETE" });
 }
 
+export function getLibrary(token: string): Promise<Library> {
+  return request("/api/training/library", token);
+}
+
+/** Saves a copy of the current plan for later. */
+export function saveCurrentPlan(token: string, name: string | null): Promise<PlanSummary> {
+  return request("/api/training/library", token, json("POST", { name }));
+}
+
+/** Removes a saved or followed plan from the lists, it stays stored. */
+export function removeFromLibrary(token: string, planId: number): Promise<void> {
+  return request(`/api/training/library/${planId}`, token, { method: "DELETE" });
+}
+
+/** The workouts the user has done, the latest first. */
+export function getHistory(token: string, page: number, size: number): Promise<PageResponse<HistoryEntry>> {
+  return request(`/api/training/history?${new URLSearchParams({ page: String(page), size: String(size) }).toString()}`, token);
+}
+
+/** A workout as it was planned that day, with what was ticked off. */
+export function getHistoryRecord(token: string, id: number): Promise<WorkoutRecord> {
+  return request(`/api/training/history/${id}`, token);
+}
+
+/** Removes the record, like taking back all of its ticks. */
+export function deleteHistoryRecord(token: string, id: number): Promise<void> {
+  return request(`/api/training/history/${id}`, token, { method: "DELETE" });
+}
+
 export function addWorkout(token: string, body: WorkoutRequest): Promise<TrainingPlan> {
   return request(`${planPath}/days`, token, json("POST", body));
 }
@@ -374,12 +447,44 @@ export function movePlanExercise(
   return request(`${planPath}/days/${dayId}/exercises/${itemId}/move`, token, json("POST", { direction }));
 }
 
-/** Exercises ticked off on date (ids of plan exercises) and the week of that date: planned workouts and fully ticked ones. */
+/** A set the user logged: how many reps with how many kg (null weight = body weight only). */
+export type LoggedSet = { number: number; reps: number; weightKg: number | null };
+
+export type BestType = "WEIGHT" | "ONE_REP_MAX" | "REPS";
+
+/** A personal best set in a workout: value beats previous, the best of all the earlier days. */
+export type PersonalBest = { type: BestType; value: number; previous: number };
+
+/**
+ * An exercise of a workout record as it was planned that day. exercise.id is the plan exercise it was copied from, the id
+ * ticking refers to. sets are what the user logged (empty when it is only ticked), bests the personal bests those sets set.
+ */
+export type LoggedExercise = { exercise: PlanExercise; done: boolean; sets: LoggedSet[]; bests: PersonalBest[] };
+
+/** A workout as it was done on a date, kept apart from the plan: later changes to the plan don't touch it. planDayId is the plan workout it was copied from. volumeKg is reps times weight over the logged sets. */
+export type WorkoutRecord = {
+  id: number;
+  date: string;
+  planDayId: number | null;
+  title: string;
+  estimatedMinutes: number;
+  volumeKg: number;
+  exercises: LoggedExercise[];
+};
+
+/** One set to log: reps and the weight in kg (null for body weight only). */
+export type SetInput = { reps: number; weightKg: number | null };
+
+/** What the user did in an exercise the last time before a day; date is null if never. */
+export type LastSets = { date: string | null; sets: LoggedSet[] };
+
+/** What is ticked off on date (ids of plan exercises), the record of that day (null while nothing is ticked) and the week of that date: days planned and workouts fully ticked. */
 export type DayProgress = {
   date: string;
   doneItemIds: number[];
   weekPlanned: number;
   weekCompleted: number;
+  record: WorkoutRecord | null;
 };
 
 const progressPath = "/api/training/progress";
@@ -395,6 +500,21 @@ export function markExerciseDone(token: string, itemId: number, date: string, do
     token,
     json("PUT", { done }),
   );
+}
+
+/** Takes back every tick of the day: its record is removed and the workout is unlocked. */
+export function clearProgress(token: string, date: string): Promise<DayProgress> {
+  return request(`${progressPath}?${new URLSearchParams({ date }).toString()}`, token, { method: "DELETE" });
+}
+
+/** Logs the sets of a plan exercise on a day, replacing the ones logged before. It also ticks the exercise off. */
+export function logSets(token: string, itemId: number, date: string, sets: SetInput[]): Promise<DayProgress> {
+  return request(`${progressPath}/${itemId}/sets?${new URLSearchParams({ date }).toString()}`, token, json("PUT", { sets }));
+}
+
+/** What the user did in the wger exercise the last time before a day. */
+export function getLastSets(token: string, exerciseId: number, before: string): Promise<LastSets> {
+  return request(`${progressPath}/last-sets?${new URLSearchParams({ exerciseId: String(exerciseId), before }).toString()}`, token);
 }
 
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {

@@ -1,16 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   addPlanExercise,
   addWorkout as addWorkoutRequest,
+  clearProgress,
   createPlan,
   deletePlan,
   deletePlanExercise,
   deleteWorkout,
   getPlan,
   getProgress,
+  logSets as logSetsRequest,
   markExerciseDone,
   movePlanExercise,
+  saveCurrentPlan,
   updatePlanExercise,
   updateWorkout,
   type AddExerciseRequest,
@@ -18,13 +21,15 @@ import {
   type DayProgress,
   type Direction,
   type Prescription,
+  type SetInput,
   type TrainingPlan,
   type WorkoutRequest,
 } from "./api";
 
 /**
- * Ticks of one day for the dashboard. Reloads when the day or the plan changes; without a plan there is nothing
- * to show. Ticking shows at once and is taken back if the server refuses.
+ * Ticks of one day, for the dashboard and the workout detail. Reloads when the day or the plan changes; without a
+ * plan there is nothing to show. Ticking shows at once and the requests run one after another, so quick clicks can't
+ * race; when the server refuses one, the day is loaded again.
  */
 export function useDayProgress(
   token: string | null,
@@ -35,6 +40,8 @@ export function useDayProgress(
 ) {
   const [progress, setProgress] = useState<DayProgress | null>(null);
   const [error, setError] = useState("");
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const planId = plan?.id ?? null;
 
   function fail(cause: unknown, fallback: string) {
     if (cause instanceof ApiError && cause.status === 401) {
@@ -46,7 +53,7 @@ export function useDayProgress(
 
   useEffect(() => {
     if (!enabled || !token) return;
-    if (!plan) {
+    if (planId === null) {
       setProgress(null);
       return;
     }
@@ -64,7 +71,7 @@ export function useDayProgress(
     return () => {
       cancelled = true;
     };
-  }, [enabled, token, date, plan]);
+  }, [enabled, token, date, planId]);
 
   return {
     progress,
@@ -72,17 +79,54 @@ export function useDayProgress(
 
     async toggle(itemId: number, done: boolean) {
       if (!token || !progress) return;
-      const before = progress;
       setError("");
-      setProgress({
-        ...progress,
-        doneItemIds: done ? [...progress.doneItemIds, itemId] : progress.doneItemIds.filter((id) => id !== itemId),
+      setProgress((current) => current && {
+        ...current,
+        doneItemIds: done
+          ? [...current.doneItemIds.filter((id) => id !== itemId), itemId]
+          : current.doneItemIds.filter((id) => id !== itemId),
       });
+      const request = async () => {
+        try {
+          setProgress(await markExerciseDone(token, itemId, date, done));
+        } catch (cause) {
+          fail(cause, "Cvik se nepodařilo odškrtnout.");
+          try {
+            setProgress(await getProgress(token, date));
+          } catch {
+            // what is shown stays; the error above says what went wrong
+          }
+        }
+      };
+      queue.current = queue.current.then(request);
+      await queue.current;
+    },
+
+    /** Logs the sets of an exercise, which also ticks it off. Tells whether it worked. */
+    async logSets(itemId: number, sets: SetInput[]): Promise<boolean> {
+      if (!token) return false;
+      setError("");
+      await queue.current;
       try {
-        setProgress(await markExerciseDone(token, itemId, date, done));
+        setProgress(await logSetsRequest(token, itemId, date, sets));
+        return true;
       } catch (cause) {
-        setProgress(before);
-        fail(cause, "Cvik se nepodařilo odškrtnout.");
+        fail(cause, "Série se nepodařilo zapsat.");
+        return false;
+      }
+    },
+
+    /** Takes back every tick of the day, which also unlocks the workout. Tells whether it worked. */
+    async clear(): Promise<boolean> {
+      if (!token) return false;
+      setError("");
+      await queue.current;
+      try {
+        setProgress(await clearProgress(token, date));
+        return true;
+      } catch (cause) {
+        fail(cause, "Trénink se nepodařilo odemknout.");
+        return false;
       }
     },
   };
@@ -180,6 +224,22 @@ export function useTrainingPlan(token: string | null, enabled: boolean, onUnauth
         await deletePlan(auth);
         return null;
       }),
+
+    /** Saves a copy of the current plan for later; the plan itself is unchanged. Tells whether it worked. */
+    async save(name: string | null): Promise<boolean> {
+      if (!token) return false;
+      setBusy(true);
+      setError("");
+      try {
+        await saveCurrentPlan(token, name);
+        return true;
+      } catch (cause) {
+        fail(cause, "Plán se nepodařilo uložit.");
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
 
     /** Gives the id of the new workout, or null on failure. */
     async addWorkout(request: WorkoutRequest): Promise<number | null> {

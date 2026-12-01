@@ -5,17 +5,28 @@ import cz.fitplanner.exercises.dto.ExerciseDtos.Named;
 import cz.fitplanner.exercises.service.ExerciseService;
 import cz.fitplanner.training.dto.TrainingDtos.DayResponse;
 import cz.fitplanner.training.dto.TrainingDtos.ExerciseItem;
+import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
+import cz.fitplanner.training.dto.TrainingDtos.LoggedSet;
+import cz.fitplanner.training.dto.TrainingDtos.PersonalBest;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
+import cz.fitplanner.training.dto.TrainingDtos.PlanSummary;
+import cz.fitplanner.training.dto.TrainingDtos.WorkoutRecord;
+import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanSource;
+import cz.fitplanner.training.entity.SessionExercise;
+import cz.fitplanner.training.entity.SessionSet;
 import cz.fitplanner.training.entity.TrainingPlan;
+import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.service.TemplateCatalog.Setup;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -35,13 +46,56 @@ class PlanMapper {
         Set<Integer> ids = new HashSet<>();
         active.forEach(d -> d.activeExercises().forEach(e -> ids.add(e.getExerciseId())));
         Map<Integer, ExerciseSummary> catalog = exerciseService.summaries(ids);
-        Set<Long> ticked = lock.tickedThisWeek(plan.getUserId());
+        Optional<Integer> locked = lock.lockedWeekday(plan.getUserId());
         List<DayResponse> days = active.stream()
                 .sorted(Comparator.comparingInt(PlanDay::getWeekday).thenComparingInt(PlanDay::getDayIndex))
-                .map(d -> toDay(d, catalog, ticked))
+                .map(d -> toDay(d, catalog, locked.filter(weekday -> weekday == d.getWeekday()).isPresent()))
                 .toList();
         return new PlanResponse(plan.getId(), sourceOf(plan), plan.getCreatedAt(), plan.getLevel(), plan.getGoal(),
                 plan.getDaysPerWeek(), plan.getWorkoutMinutes(), plan.getSetup(), setupTitle(plan), days);
+    }
+
+    /**
+     * A session as the user sees it: exercises in order with their catalog names, what is ticked off, the sets that were
+     * logged and the personal bests (per wger exercise id) those sets set.
+     */
+    WorkoutRecord toRecord(WorkoutSession session, Map<Integer, List<PersonalBest>> bests) {
+        List<SessionExercise> ordered = session.getExercises().stream()
+                .sorted(Comparator.comparingInt(SessionExercise::getSortOrder))
+                .toList();
+        Map<Integer, ExerciseSummary> catalog = exerciseService.summaries(
+                ordered.stream().map(SessionExercise::getExerciseId).collect(Collectors.toSet()));
+        List<LoggedExercise> items = ordered.stream()
+                .map(e -> new LoggedExercise(
+                        toItem(e.getPlanExerciseId(), e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),
+                                e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds(),
+                                catalog.get(e.getExerciseId())),
+                        e.getDoneAt() != null,
+                        e.getLoggedSets().stream().sorted(Comparator.comparingInt(SessionSet::getSetNumber))
+                                .map(PlanMapper::toLoggedSet).toList(),
+                        bests.getOrDefault(e.getExerciseId(), List.of())))
+                .toList();
+        int minutes = ordered.isEmpty() ? 0 : PlanGenerator.minutes(ordered.stream()
+                .map(e -> new PlanGenerator.Item(e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),
+                        e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds()))
+                .toList());
+        return new WorkoutRecord(session.getId(), session.getDoneOn(), session.getPlanDayId(), session.getTitle(),
+                minutes, session.volumeKg(), items);
+    }
+
+    /** A plan for the lists: what it was made from and which workouts it has, weekday by weekday. */
+    PlanSummary toSummary(TrainingPlan plan, int workoutsDone) {
+        List<String> titles = plan.activeDays().stream()
+                .sorted(Comparator.comparingInt(PlanDay::getWeekday).thenComparingInt(PlanDay::getDayIndex))
+                .map(PlanMapper::titleOf)
+                .toList();
+        return new PlanSummary(plan.getId(), plan.getName(), sourceOf(plan), plan.getCreatedAt(), plan.getEndedAt(),
+                plan.getLevel(), plan.getGoal(), plan.getDaysPerWeek(), plan.getWorkoutMinutes(), setupTitle(plan),
+                titles, workoutsDone);
+    }
+
+    static LoggedSet toLoggedSet(SessionSet set) {
+        return new LoggedSet(set.getSetNumber(), set.getReps(), set.getWeightKg());
     }
 
     static PlanSource sourceOf(TrainingPlan plan) {
@@ -54,26 +108,29 @@ class PlanMapper {
                 .orElse(plan.getSetup());
     }
 
-    private static DayResponse toDay(PlanDay day, Map<Integer, ExerciseSummary> catalog, Set<Long> ticked) {
+    private static DayResponse toDay(PlanDay day, Map<Integer, ExerciseSummary> catalog, boolean locked) {
         List<ExerciseItem> items = day.activeExercises().stream()
                 .sorted(Comparator.comparingInt(PlanExercise::getSortOrder))
-                .map(e -> toItem(e, catalog.get(e.getExerciseId())))
+                .map(e -> toItem(e.getId(), e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),
+                        e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds(), catalog.get(e.getExerciseId())))
                 .toList();
         return new DayResponse(day.getId(), day.getDayIndex(), day.getWeekday(), day.getDayType(), titleOf(day),
-                day.getFocus(), day.getEstimatedMinutes(), WorkoutLock.isLocked(day, ticked), items);
+                day.getFocus(), day.getEstimatedMinutes(), locked, items);
     }
 
-    private static String titleOf(PlanDay day) {
+    static String titleOf(PlanDay day) {
         if (day.getName() != null && !day.getName().isBlank()) {
             return day.getName();
         }
         return day.getDayType() != null ? day.getDayType().title() : "Trénink";
     }
 
-    private static ExerciseItem toItem(PlanExercise e, ExerciseSummary summary) {
-        return new ExerciseItem(e.getId(), e.getExerciseId(),
+    private static ExerciseItem toItem(long id, int exerciseId, ExerciseRole role, int sets, Integer repsMin,
+                                       Integer repsMax, int restSeconds, Integer durationSeconds,
+                                       ExerciseSummary summary) {
+        return new ExerciseItem(id, exerciseId,
                 summary == null ? MISSING_EXERCISE : summary.name(),
                 summary == null ? List.of() : summary.muscles().stream().map(Named::name).toList(),
-                e.getRole(), e.getSets(), e.getRepsMin(), e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds());
+                role, sets, repsMin, repsMax, restSeconds, durationSeconds);
     }
 }

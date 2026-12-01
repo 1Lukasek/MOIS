@@ -26,31 +26,37 @@ import cz.fitplanner.training.dto.TrainingDtos.ExerciseKind;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
 import cz.fitplanner.training.dto.TrainingDtos.Prescription;
 import cz.fitplanner.training.dto.TrainingDtos.UpdateExerciseRequest;
-import cz.fitplanner.training.entity.ExerciseCompletion;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
-import cz.fitplanner.training.repository.ExerciseCompletionRepository;
+import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
+import cz.fitplanner.training.repository.WorkoutSessionRepository;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.http.HttpStatus;
 
 class PlanEditServiceTest {
 
+    /** The lock follows today's weekday, so the lock tests take weekdays relative to it. */
+    private static final int TODAY = LocalDate.now().getDayOfWeek().getValue();
+    private static final int OTHER = TODAY % 7 + 1;
+    private static final int THIRD = OTHER % 7 + 1;
+    private static final int FOURTH = THIRD % 7 + 1;
+
     private final TrainingPlanRepository plans = mock(TrainingPlanRepository.class);
     private final ExerciseService exercises = mock(ExerciseService.class);
-    private final ExerciseCompletionRepository completions = mock(ExerciseCompletionRepository.class);
-    private final WorkoutLock lock = new WorkoutLock(completions);
+    private final WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+    private final WorkoutLock lock = new WorkoutLock(sessions);
     private final PlanEditService service = new PlanEditService(plans, exercises,
             new PlanMapper(exercises, new TemplateCatalog(), lock), lock);
     private final TrainingPlan plan = new TrainingPlan();
@@ -319,16 +325,16 @@ class PlanEditServiceTest {
     }
 
     @Test
-    void aWorkoutWithTicksThisWeekIsLockedAgainstEveryChange() {
-        PlanDay locked = day(10L, 2);
-        locked.getExercises().add(item(100L, 0));
-        locked.getExercises().add(item(101L, 1));
-        PlanDay free = day(11L, 4);
-        free.getExercises().add(item(110L, 0));
-        ticked(100L);
+    void todaysWorkoutIsLockedAgainstEveryChangeOnceTodayIsStarted() {
+        PlanDay started = day(10L, TODAY);
+        started.getExercises().add(item(100L, 0));
+        started.getExercises().add(item(101L, 1));
+        PlanDay other = day(11L, OTHER);
+        other.getExercises().add(item(110L, 0));
+        startedToday();
 
         List<Executable> edits = List.of(
-                () -> service.updateDay(5L, 10L, new DayRequest("Jiný", 3, null)),
+                () -> service.updateDay(5L, 10L, new DayRequest("Jiný", THIRD, null)),
                 () -> service.deleteDay(5L, 10L),
                 () -> service.addExercise(5L, 10L, new AddExerciseRequest(73, ExerciseKind.REPS,
                         new Prescription(3, 8, 12, 60, null))),
@@ -341,29 +347,30 @@ class PlanEditServiceTest {
             assertEquals(WorkoutLock.DAY_LOCKED, ex.getMessage());
         }
 
-        assertEquals("Trénink 10", locked.getName());
-        assertEquals(2, locked.getWeekday());
-        assertNull(locked.getDeletedAt());
-        assertEquals(2, locked.getExercises().size());
-        assertEquals(List.of(0, 1), locked.getExercises().stream().map(PlanExercise::getSortOrder).toList());
-        assertNull(locked.getExercises().get(1).getDeletedAt());
-        assertEquals(3, locked.getExercises().get(1).getSets());
+        assertEquals("Trénink 10", started.getName());
+        assertEquals(TODAY, started.getWeekday());
+        assertNull(started.getDeletedAt());
+        assertEquals(2, started.getExercises().size());
+        assertEquals(List.of(0, 1), started.getExercises().stream().map(PlanExercise::getSortOrder).toList());
+        assertNull(started.getExercises().get(1).getDeletedAt());
+        assertEquals(3, started.getExercises().get(1).getSets());
 
         PlanResponse response = service.addExercise(5L, 11L, new AddExerciseRequest(73, ExerciseKind.REPS,
                 new Prescription(3, 8, 12, 60, null)));
-        assertEquals(List.of(true, false), response.days().stream().map(DayResponse::locked).toList());
-        assertEquals(2, free.getExercises().size(), "a workout without ticks stays editable");
+        assertEquals(Map.of(10L, true, 11L, false),
+                response.days().stream().collect(Collectors.toMap(DayResponse::id, DayResponse::locked)));
+        assertEquals(2, other.getExercises().size(), "other workouts stay editable");
     }
 
     @Test
     void takingTheTicksBackUnlocksTheWorkout() {
-        PlanDay day = day(10L, 2);
+        PlanDay day = day(10L, TODAY);
         day.getExercises().add(item(100L, 0));
-        ticked(100L);
+        startedToday();
         assertEquals(HttpStatus.CONFLICT,
                 assertThrows(ApiException.class, () -> service.deleteExercise(5L, 10L, 100L)).getStatus());
 
-        ticked();
+        when(sessions.findByUserIdAndDoneOn(eq(5L), any())).thenReturn(Optional.empty());
 
         PlanResponse response = service.deleteExercise(5L, 10L, 100L);
         assertTrue(response.days().getFirst().exercises().isEmpty());
@@ -372,30 +379,41 @@ class PlanEditServiceTest {
 
     @Test
     void aLockedWorkoutDoesNotStopOtherWorkoutsFromBeingAddedOrMoved() {
-        PlanDay locked = day(10L, 2);
-        locked.getExercises().add(item(100L, 0));
-        day(11L, 4);
-        ticked(100L);
+        PlanDay started = day(10L, TODAY);
+        started.getExercises().add(item(100L, 0));
+        day(11L, OTHER);
+        startedToday();
 
-        service.addDay(5L, new DayRequest("Nový", 6, null));
-        PlanResponse moved = service.updateDay(5L, 11L, new DayRequest("Pátek", 5, null));
+        service.addDay(5L, new DayRequest("Nový", THIRD, null));
+        PlanResponse moved = service.updateDay(5L, 11L, new DayRequest("Jiný den", FOURTH, null));
 
         assertEquals(3, moved.days().size());
-        assertEquals(5, plan.getDays().get(1).getWeekday());
+        assertEquals(FOURTH, plan.getDays().get(1).getWeekday());
         assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
-                () -> service.addDay(5L, new DayRequest("Jiný", 2, null))).getStatus(), "its weekday stays taken");
+                () -> service.addDay(5L, new DayRequest("Jiný", TODAY, null))).getStatus(), "its weekday stays taken");
     }
 
-    /** The user has these plan exercises ticked off this week. */
-    private void ticked(long... itemIds) {
-        List<ExerciseCompletion> ticks = Arrays.stream(itemIds).mapToObj(id -> {
-            ExerciseCompletion tick = new ExerciseCompletion();
-            tick.setUserId(5L);
-            tick.setPlanExerciseId(id);
-            tick.setDoneOn(LocalDate.now());
-            return tick;
-        }).toList();
-        when(completions.findAllByUserIdAndDoneOnBetween(eq(5L), any(), any())).thenReturn(ticks);
+    @Test
+    void noWorkoutCanBeAddedOrMovedOntoTodayWhileTodayIsStarted() {
+        day(11L, OTHER);
+        startedToday();
+
+        ApiException added = assertThrows(ApiException.class, () -> service.addDay(5L, new DayRequest("Dnes", TODAY, null)));
+        ApiException moved = assertThrows(ApiException.class, () -> service.updateDay(5L, 11L, new DayRequest("Dnes", TODAY, null)));
+
+        assertEquals(WorkoutLock.DAY_LOCKED, added.getMessage());
+        assertEquals(WorkoutLock.DAY_LOCKED, moved.getMessage());
+        assertEquals(1, plan.getDays().size());
+        assertEquals(OTHER, plan.getDays().getFirst().getWeekday());
+    }
+
+    /** An exercise was ticked off today, in a workout of some plan (id 999): a record of today exists. */
+    private void startedToday() {
+        WorkoutSession session = new WorkoutSession();
+        session.setUserId(5L);
+        session.setDoneOn(LocalDate.now());
+        session.setPlanDayId(999L);
+        when(sessions.findByUserIdAndDoneOn(eq(5L), eq(LocalDate.now()))).thenReturn(Optional.of(session));
     }
 
     private void assertBadRequest(ExerciseKind kind, Prescription prescription, String message) {
