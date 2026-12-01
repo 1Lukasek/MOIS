@@ -28,6 +28,8 @@ import { Button, Icon, type IconName } from "./ui";
 import { GoalsFields, defaultGoals, goalLabels, levelLabels, toDraft, toGoals, type GoalsDraft } from "./goals";
 import { ConfirmModal, ExerciseModal, NewPlanModal, SavePlanModal, WorkoutModal } from "./PlanModals";
 import { useDayProgress, useTrainingPlan } from "./plans";
+import { useHistory } from "./history";
+import { HistoryTable, historyDate, weekdayShort } from "./HistoryTable";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
   if (!items.length) return empty ? <p>{empty}</p> : null;
@@ -100,6 +102,7 @@ type PlanDialog =
   | { kind: "new-plan" }
   | { kind: "delete-plan" }
   | { kind: "save-plan" }
+  | { kind: "delete-record"; id: number; title: string; date: string }
   | { kind: "workout"; workout: Workout | null }
   | { kind: "delete-workout"; workout: Workout }
   | { kind: "add-exercise"; exercise: ExerciseSummary }
@@ -527,6 +530,12 @@ function App() {
   const [howTo, setHowTo] = useState<Record<number, string>>({});
   const [openHowTo, setOpenHowTo] = useState<number | null>(null);
   const training = useTrainingPlan(authSession?.token ?? null, activePage === "workouts" || activePage === "dashboard", signOut);
+  const workoutHistory = useHistory(authSession?.token ?? null, activePage === "workouts", signOut);
+  const historyRecord = workoutHistory.record;
+  const recordDone = historyRecord ? historyRecord.exercises.filter((logged) => logged.done).length : 0;
+  const recordSets = historyRecord
+    ? historyRecord.exercises.filter((logged) => logged.done && logged.exercise.role !== "CARDIO").reduce((total, logged) => total + logged.exercise.sets, 0)
+    : 0;
   const plan = training.plan;
   const workouts = useMemo(() => (plan ? toWorkouts(plan) : []), [plan]);
   const selectedWorkout = workouts.find((item) => item.id === selectedWorkoutId) ?? null;
@@ -564,6 +573,9 @@ function App() {
   useEffect(() => {
     if (activePage === "workouts") void training.refresh();
   }, [activePage]);
+  useEffect(() => {
+    if (activePage !== "workouts" || workoutTab !== "history") workoutHistory.closeRecord();
+  }, [activePage, workoutTab]);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryCategory, setLibraryCategory] = useState<number | null>(null);
@@ -776,6 +788,7 @@ function App() {
     setSelectedMeal(null);
     setMealEntries([]);
     training.reset();
+    workoutHistory.reset();
     setSelectedWorkoutId(null);
     setPickTarget(null);
     setDialog(null);
@@ -819,11 +832,6 @@ function App() {
         }
         setHowTo((current) => ({ ...current, [item.exerciseId]: howToFailed }));
       });
-  }
-
-  function openHistoryWorkout(title: string) {
-    const workout = workouts.find((item) => item.title === title);
-    if (workout) setSelectedWorkout(workout);
   }
 
   function startPicking(workout: Workout) {
@@ -878,6 +886,17 @@ function App() {
               setDialog(null);
             }
           }} />;
+      case "delete-record": {
+        const { id, title, date } = dialog;
+        return <ConfirmModal title="Smazat záznam" message={`Záznam tréninku „${title}“ z ${historyDate(date)} zmizí z historie. Plán se tím nezmění.`}
+          confirmLabel="Smazat záznam" busy={workoutHistory.busy} error={workoutHistory.error} onCancel={closeDialog}
+          onConfirm={async () => {
+            if (await workoutHistory.remove(id)) {
+              void training.refresh();
+              setDialog(null);
+            }
+          }} />;
+      }
       case "workout": {
         const editing = dialog.workout;
         const taken = workouts.filter((item) => item.id !== editing?.id).map((item) => item.weekday);
@@ -1351,32 +1370,68 @@ function App() {
                     <div><span className="section-label">RYCHLÝ PŘEHLED</span><h2>Poslední tréninky</h2></div>
                     <Button className="ghost-button" onClick={() => setWorkoutTab("history")}>Celá historie <Icon name="arrow" size={16} /></Button>
                   </div>
-                  <div className="history-table">
-                    <div className="history-head"><span>Trénink</span><span>Datum</span><span>Objem</span><span>Trvání</span><span>Hodnocení</span></div>
-                    {[
-                      ["Hrudník & triceps", "14. října", "6 840 kg", "58 min", "Skvělý"],
-                      ["Nohy & core", "11. října", "9 240 kg", "72 min", "Dobrý"],
-                      ["Záda & biceps", "9. října", "7 120 kg", "64 min", "Skvělý"],
-                    ].map((row) => <Button className="history-row history-row-button" key={row[1]} onClick={() => openHistoryWorkout(row[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
-                  </div>
+                  {workoutHistory.items.length ? (
+                    <HistoryTable entries={workoutHistory.items.slice(0, 3)} onOpen={(id) => { setWorkoutTab("history"); void workoutHistory.openRecord(id); }} />
+                  ) : (
+                    <p className="workout-note">{workoutHistory.loaded ? "Zatím tu nic není. Trénink se tu objeví po prvním odškrtnutém cviku." : "Načítám…"}</p>
+                  )}
                 </div>
                 )}
               </>
             ) : workoutTab === "history" ? (
-              <article className="panel history-page">
-                <div className="panel-heading"><div><span className="section-label">TVŮJ PROGRES</span><h2>Historie tréninků</h2></div><span className="history-summary">12 tréninků za posledních 30 dní</span></div>
-                <div className="history-table">
-                  <div className="history-head"><span>Trénink</span><span>Datum</span><span>Objem</span><span>Trvání</span><span>Hodnocení</span></div>
-                  {[
-                    ["Hrudník & triceps", "14. října", "6 840 kg", "58 min", "Skvělý"],
-                    ["Nohy & core", "11. října", "9 240 kg", "72 min", "Dobrý"],
-                    ["Záda & biceps", "9. října", "7 120 kg", "64 min", "Skvělý"],
-                    ["Ramena & ruce", "6. října", "4 980 kg", "61 min", "Dobrý"],
-                    ["Hrudník & triceps", "3. října", "6 520 kg", "56 min", "Skvělý"],
-                    ["Nohy & core", "30. září", "8 940 kg", "69 min", "Dobrý"],
-                  ].map((row) => <Button className="history-row history-row-button" key={`${row[0]}-${row[1]}`} onClick={() => openHistoryWorkout(row[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
+              historyRecord ? (
+                <div className="workout-detail">
+                  <Button className="back-button" onClick={workoutHistory.closeRecord}><Icon name="arrow" size={16} /> Zpět na historii</Button>
+                  <article className="panel workout-detail-hero">
+                    <div className="detail-day">{weekdayShort(historyRecord.date)}</div>
+                    <div>
+                      <span className="section-label">{historyDate(historyRecord.date).toLocaleUpperCase("cs")}</span>
+                      <h2>{historyRecord.title}</h2>
+                      <p>{[...new Set(historyRecord.exercises.flatMap(({ exercise }) => exercise.muscles))].slice(0, 4).join(" · ")}</p>
+                    </div>
+                    <div className="detail-stats">
+                      <span><Icon name="dumbbell" size={16} />{recordDone} z {historyRecord.exercises.length} {historyRecord.exercises.length === 1 ? "cviku" : "cviků"}</span>
+                      <span><Icon name="activity" size={16} />{recordSets} {plural(recordSets, "série", "série", "sérií")}</span>
+                    </div>
+                  </article>
+                  <article className="panel workout-exercises-panel">
+                    <div className="panel-heading">
+                      <div><span className="section-label">ZAZNAMENANÝ TRÉNINK</span><h2>Seznam cviků</h2></div>
+                      <div className="workout-actions">
+                        <Button className="outline-small danger" onClick={() => setDialog({ kind: "delete-record", id: historyRecord.id, title: historyRecord.title, date: historyRecord.date })}>Smazat záznam</Button>
+                      </div>
+                    </div>
+                    <p className="workout-note">Tak, jak byl trénink naplánovaný v ten den. Pozdější změny plánu se ho netýkají.</p>
+                    {workoutHistory.error && <p className="plan-error" role="alert">{workoutHistory.error}</p>}
+                    <div className="detail-exercise-list">
+                      {historyRecord.exercises.map(({ exercise, done }, index) => (
+                        <div className={`detail-exercise with-check ${done ? "done" : ""}`} key={exercise.id}>
+                          <span aria-label={done ? "Hotovo" : "Nehotovo"} className="check-button" role="img">{done && <Icon name="check" size={16} />}</span>
+                          <span className="detail-exercise-number">{String(index + 1).padStart(2, "0")}</span>
+                          <div className="detail-exercise-main">
+                            <strong>{exercise.name}</strong>
+                            <span>{formatPrescription(exercise)}</span>
+                            {exercise.muscles.length > 0 && <p>{exercise.muscles.join(" · ")}</p>}
+                          </div>
+                          {exercise.role !== "CARDIO" && <span className="rest-pill"><Icon name="clock" size={14} /> Pauza {exercise.restSeconds} s</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </article>
                 </div>
-              </article>
+              ) : (
+                <article className="panel history-page">
+                  <div className="panel-heading"><div><span className="section-label">TVŮJ PROGRES</span><h2>Historie tréninků</h2></div><span className="history-summary">{workoutHistory.total > 0 ? `${workoutHistory.total} ${plural(workoutHistory.total, "trénink", "tréninky", "tréninků")} celkem` : ""}</span></div>
+                  {workoutHistory.error && <p className="plan-error" role="alert">{workoutHistory.error}</p>}
+                  {workoutHistory.loadingRecord && <p className="workout-note" role="status">Načítám trénink…</p>}
+                  {workoutHistory.loaded && workoutHistory.items.length === 0 ? (
+                    <div className="empty-workout"><span className="metric-icon purple"><Icon name="activity" /></span><h3>Zatím tu nic není</h3><p>Trénink se v historii objeví, jakmile odškrtneš první cvik.</p></div>
+                  ) : (
+                    <HistoryTable entries={workoutHistory.items} onOpen={(id) => void workoutHistory.openRecord(id)} />
+                  )}
+                  {workoutHistory.hasMore && <div className="history-more"><Button className="outline-small" disabled={workoutHistory.busy} onClick={() => void workoutHistory.loadMore()}>Zobrazit starší</Button></div>}
+                </article>
+              )
             ) : selectedExercise ? (
               <div className="workout-detail">
                 <Button className="back-button" onClick={() => setSelectedExercise(null)}><Icon name="arrow" size={16} /> Zpět do knihovny</Button>

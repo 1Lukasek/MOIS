@@ -142,6 +142,14 @@ public final class TrainingDtos {
     public record LibraryResponse(List<PlanSummary> saved, List<PlanSummary> finished, List<WeekSummary> weeks) {
     }
 
+    /**
+     * One workout in the history: what was done on a day. setsDone adds up the planned sets of the exercises that
+     * were ticked off, cardio has none.
+     */
+    public record HistoryEntry(long id, LocalDate date, String title, int exercisesDone, int exercisesTotal,
+                               int setsDone) {
+    }
+
     public record SavePlanRequest(
             @Size(max = 100, message = "Název může mít nejvýše 100 znaků.")
             String name) {

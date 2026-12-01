@@ -173,11 +173,13 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .card-link { position: absolute; left: 18px; bottom: 18px; border: 0; background: transparent; color: #7650c6; display: flex; align-items: center; gap: 5px; padding: 0; font-size: 10px; font-weight: 700; }
 .exercise-library { padding-bottom: 12px; }
 .history-table { margin-top: 18px; }
-.history-head, .history-row { display: grid; grid-template-columns: 1.7fr repeat(4, 1fr); min-height: 43px; align-items: center; border-bottom: 1px solid #efedf0; }
+.history-head, .history-row { display: grid; grid-template-columns: 1.7fr repeat(3, 1fr); min-height: 43px; align-items: center; border-bottom: 1px solid #efedf0; }
 .history-head { min-height: 30px; color: #99949e; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
 .history-row { color: #635e67; font-size: 10px; }
 .history-row span:first-child { color: #2a272e; font-weight: 700; }
 .history-row span:last-child { color: #3b8b62; font-weight: 700; }
+.history-row span.partial:last-child { color: #a9741d; }
+.history-more { display: flex; justify-content: center; margin-top: 16px; }
 .history-row-button { width: 100%; padding: 0; border: 0; background: transparent; text-align: left; transition: .2s ease; }
 .history-row-button:hover { background: #faf8fd; padding: 0 10px; }
 .history-page { padding-bottom: 14px; }

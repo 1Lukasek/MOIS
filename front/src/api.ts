@@ -201,6 +201,16 @@ export type WeekSummary = { weekStart: string; workouts: number; titles: string[
 /** What can start a new plan: saved plans, followed ones (latest first) and past weeks. */
 export type Library = { saved: PlanSummary[]; finished: PlanSummary[]; weeks: WeekSummary[] };
 
+/** One workout of the history. setsDone adds up the planned sets of the exercises that were ticked off. */
+export type HistoryEntry = {
+  id: number;
+  date: string;
+  title: string;
+  exercisesDone: number;
+  exercisesTotal: number;
+  setsDone: number;
+};
+
 export type WorkoutRequest = {
   name: string;
   weekday: number;
@@ -380,6 +390,21 @@ export function saveCurrentPlan(token: string, name: string | null): Promise<Pla
 /** Removes a saved or followed plan from the lists, it stays stored. */
 export function removeFromLibrary(token: string, planId: number): Promise<void> {
   return request(`/api/training/library/${planId}`, token, { method: "DELETE" });
+}
+
+/** The workouts the user has done, the latest first. */
+export function getHistory(token: string, page: number, size: number): Promise<PageResponse<HistoryEntry>> {
+  return request(`/api/training/history?${new URLSearchParams({ page: String(page), size: String(size) }).toString()}`, token);
+}
+
+/** A workout as it was planned that day, with what was ticked off. */
+export function getHistoryRecord(token: string, id: number): Promise<WorkoutRecord> {
+  return request(`/api/training/history/${id}`, token);
+}
+
+/** Removes the record, like taking back all of its ticks. */
+export function deleteHistoryRecord(token: string, id: number): Promise<void> {
+  return request(`/api/training/history/${id}`, token, { method: "DELETE" });
 }
 
 export function addWorkout(token: string, body: WorkoutRequest): Promise<TrainingPlan> {
