@@ -18,10 +18,9 @@ public class Muscle {
     @Id
     private Integer id;
 
+    /** Czech name (see CzechNames). */
     @Column(nullable = false)
     private String name;
-
-    private String nameEn;
 
     private boolean front;
 }

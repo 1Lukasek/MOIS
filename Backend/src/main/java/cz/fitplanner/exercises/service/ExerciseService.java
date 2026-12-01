@@ -42,7 +42,7 @@ public class ExerciseService {
     private final ExerciseCategoryRepository categoryRepository;
 
     /**
-     * Name contains q (case and diacritics ignored by the database collation).
+     * Czech or English name contains q (case and diacritics ignored by the database collation).
      * muscleId matches the primary muscles. Sorted by name.
      */
     @Transactional(readOnly = true)
@@ -73,7 +73,7 @@ public class ExerciseService {
     public ExerciseDetail get(int id) {
         Exercise e = exerciseRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cvik nenalezen."));
-        return new ExerciseDetail(e.getId(), e.getName(), HtmlText.toPlain(e.getDescription()),
+        return new ExerciseDetail(e.getId(), e.getName(), e.getDescription(),
                 category(e.getCategory()), muscles(e.getMuscles()), muscles(e.getMusclesSecondary()),
                 equipment(e.getEquipment()));
     }
@@ -82,16 +82,18 @@ public class ExerciseService {
     public Filters filters() {
         return new Filters(
                 categoryRepository.findAll().stream()
-                        .map(c -> new Named(c.getId(), CzechNames.category(c))).sorted(BY_NAME).toList(),
+                        .map(c -> new Named(c.getId(), c.getName())).sorted(BY_NAME).toList(),
                 muscleRepository.findAll().stream()
-                        .map(m -> new Named(m.getId(), CzechNames.muscle(m))).sorted(BY_NAME).toList(),
+                        .map(m -> new Named(m.getId(), m.getName())).sorted(BY_NAME).toList(),
                 equipmentRepository.findAll().stream()
-                        .map(e -> new Named(e.getId(), CzechNames.equipment(e))).sorted(BY_NAME).toList());
+                        .map(e -> new Named(e.getId(), e.getName())).sorted(BY_NAME).toList());
     }
 
     private static Specification<Exercise> nameContains(String q) {
         String pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        return (root, query, cb) -> cb.like(root.get("name"), pattern, '\\');
+        return (root, query, cb) -> cb.or(
+                cb.like(root.get("name"), pattern, '\\'),
+                cb.like(root.get("nameEn"), pattern, '\\'));
     }
 
     private static ExerciseSummary toSummary(Exercise e) {
@@ -100,14 +102,14 @@ public class ExerciseService {
     }
 
     private static Named category(ExerciseCategory c) {
-        return c == null ? null : new Named(c.getId(), CzechNames.category(c));
+        return c == null ? null : new Named(c.getId(), c.getName());
     }
 
     private static List<Named> muscles(Collection<Muscle> muscles) {
-        return muscles.stream().map(m -> new Named(m.getId(), CzechNames.muscle(m))).sorted(BY_NAME).toList();
+        return muscles.stream().map(m -> new Named(m.getId(), m.getName())).sorted(BY_NAME).toList();
     }
 
     private static List<Named> equipment(Collection<Equipment> equipment) {
-        return equipment.stream().map(e -> new Named(e.getId(), CzechNames.equipment(e))).sorted(BY_NAME).toList();
+        return equipment.stream().map(e -> new Named(e.getId(), e.getName())).sorted(BY_NAME).toList();
     }
 }

@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface ExerciseRepository extends JpaRepository<Exercise, Integer>, JpaSpecificationExecutor<Exercise> {
 
+    boolean existsByNameEnIsNull();
+
     /** Category is always shown, so it is loaded in the same query. */
     @Override
     @EntityGraph(attributePaths = "category")

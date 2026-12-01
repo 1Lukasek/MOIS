@@ -1,0 +1,980 @@
+# Wger exercise id;English name;Czech(-English) display name. Empty Czech name = excluded from the catalog.
+9;2 Handed Kettlebell Swing;Kettlebell swing obouruč
+12;Seated Hip Adduction;Přitahování nohou vsedě
+20;Arnold Shoulder Press;Arnold press
+31;Axe Hold;Axe hold
+41;Barbell Ab Rollout;Ab rollout s velkou činkou
+43;Barbell Hack Squats;Hack dřepy s velkou činkou
+46;Barbell Lunges Standing;Výpady s velkou činkou
+48;Barbell Reverse Wrist Curl;Reverzní zápěstní curl s velkou činkou
+50;Barbell Triceps Extension;Triceps extenze s velkou činkou
+51;Barbell Wrist Curl;Zápěstní curl s velkou činkou
+56;Abdominal Stabilization;Stabilizace břicha
+57;Bear Walk 2;Bear walk 2
+71;Single Leg Extension;Jednonohý leg extension
+73;Bench Press;Bench press
+75;Benchpress Dumbbells;Bench press s jednoručkami
+76;Bench Press Narrow Grip;Bench press úzkým úchopem
+79;Bent High Pulls;High pull v předklonu
+81;Bent Over Dumbbell Rows (Single Arm);Přítahy v předklonu s jednoručkou
+82;Bent-over Lateral Raises;Upažování v předklonu
+83;Bent Over Rowing;Veslování v předklonu
+84;Bent Over Rowing Reverse;Veslování v předklonu podhmatem
+91;Biceps Curls With Barbell;Biceps curl s velkou činkou
+92;Biceps Curls With Dumbbell;Biceps curl s jednoručkami
+94;Biceps Curls With SZ-bar;Biceps curl s SZ tyčí
+95;Biceps Curl With Cable;Biceps curl na kladce
+112;Body-Ups;Body-ups
+124;Braced Squat;Braced squat
+129;Chest Press;Chest press
+132;Burpees;Burpees
+135;Butterfly;Butterfly
+137;Butterfly Narrow Grip;Butterfly úzkým úchopem
+139;Butterfly Reverse;Reverse butterfly
+142;Cable External Rotation;Vnější rotace na kladce
+145;Cable Woodchoppers;Woodchop na kladce
+146;Calf Press Using Leg Press Machine;Výpony na leg pressu
+148;Calf Raises on Hackenschmitt Machine;Výpony na Hackenschmidtově stroji
+152;Chin Up;Shyby podhmatem
+158;Close-grip Lat Pull Down;Lat pulldown úzkým úchopem
+161;Cross-Bench Dumbbell Pullovers;Pullover s jednoručkou přes lavici
+165;Ball crunches;Zkracovačky s míčem
+167;Crunches;Zkracovačky
+171;Incline Crunches;Zkracovačky na šikmé lavici
+172;Crunches on Machine;Zkracovačky na stroji
+173;Crunches With Cable;Zkracovačky na kladce
+174;Crunches With Legs Up;Zkracovačky s nohama nahoře
+177;Cycling;Jízda na kole
+178;Deadbug;Dead bug
+182;Deadhang;Vis na hrazdě
+184;Deadlifts;Mrtvý tah
+185;Decline Bench Press Barbell;Decline bench press s velkou činkou
+186;Decline Bench Press Dumbbell;Decline bench press s jednoručkami
+189;Deficit Deadlift;Deficit mrtvý tah
+193;Diagonal Shoulder Press;Diagonální shoulder press
+194;Dips;Dipy
+197;Dips Between Two Benches;Dipy mezi dvěma lavicemi
+202;Dumbbell Concentration Curl;Koncentrační curl s jednoručkou
+203;Dumbbell Goblet Squat;Goblet dřep
+204;Dumbbell Incline Curl;Incline curl s jednoručkami
+205;Dumbbell Lunges Standing;Výpady s jednoručkami
+206;Dumbbell Lunges Walking;Výpady v chůzi s jednoručkami
+208;Dumbbells on Scott Machine;Biceps curl s jednoručkami na Scottově lavici
+211;Dumbbell Triceps Extension;Triceps extenze s jednoručkou
+222;Facepull;Face pull
+235;Flutter Kicks;Flutter kicks
+237;Fly With Cable;Rozpažování na kladce
+238;Fly With Dumbbells;Rozpažování s jednoručkami
+239;Fly With Dumbbells, Decline Bench;Rozpažování s jednoručkami hlavou dolů
+245;Skullcrusher Dumbbells;Francouzský tlak s jednoručkami
+246;Skullcrusher SZ-bar;Francouzský tlak s SZ tyčí
+254;Front Raises with Plates;Předpažování s kotoučem
+256;Front Raises;Předpažování
+257;Front Squats;Přední dřepy
+258;Front pull wide;Lat pulldown k hrudi širokým úchopem
+259;Front Pull narrow;Lat pulldown k hrudi úzkým úchopem
+260;Full Sit Outs;Full sit outs
+265;Glute Bridge;Glute bridge
+272;Hammer Curls;Hammer curl
+275;Hammercurls on Cable;Hammer curl na kladce
+279;Hand Grip;Hand grip
+282;Handstand Pushup;Kliky ve stojce
+283;Hanging Leg Raises;Zvedání nohou ve visu
+284;Hercules Pillars;Hercules pillars
+285;High Knee Jumps;High knee jumps
+289;High Pull;High pull
+291;Hindu Squats;Hindu dřepy
+292;Hip Raise, Lying;Zvedání pánve vleže
+294;Hip Thrust;Hip thrust
+297;Hollow Hold;Hollow hold
+301;Hyperextensions;Hyperextenze
+308;Incline Dumbbell Fly;Rozpažování s jednoručkami na šikmé lavici
+310;Incline Dumbbell Row;Přítahy s jednoručkami na šikmé lavici
+312;Incline Plank With Alternate Floor Touch;Šikmý plank se střídavým dotykem podlahy
+314;Isometric Wipers;Izometrické stěrače
+319;Jogging;Jogging
+320;Jumping Jacks;Jumping jacks
+323;Cable Cross-over;Cable crossover
+331;Kettlebell Swings;
+341;Squats on Multipress;Dřepy na multipressu
+346;Landmine press;Landmine press
+348;Lateral Raises;Upažování
+349;Lateral Rows on Cable, One Armed;Jednoruční boční přítahy na kladce
+351;Lateral-to-Front Raises;Upažování do předpažení
+354;Lat Pull Down (Leaning Back);Lat pulldown v záklonu
+355;Lat Pull Down (Straight Back);Lat pulldown s rovnými zády
+364;Leg Curl;Leg curl
+365;Leg Curls (laying);Leg curl vleže
+366;Leg Curls (sitting);Leg curl vsedě
+367;Leg Curls (standing);Leg curl ve stoje
+369;Leg Extension;Leg extension
+371;Leg Press;Leg press
+373;Leg Presses (narrow);Leg press úzkým postojem
+374;Leg Presses (wide);Leg press širokým postojem
+375;Leg Press on Hackenschmidt Machine;Leg press na Hackenschmidtově stroji
+376;Leg Raise;Zvedání nohou
+377;Leg Raises, Lying;Zvedání nohou vleže
+378;Leg Raises, Standing;Zvedání nohou ve stoje
+379;Leverage Machine Chest Press;Chest press na pákovém stroji
+380;Leverage Machine Iso Row;Iso row na pákovém stroji
+382;L Hold;L hold
+386;Diamond push ups;Diamantové kliky
+394;Long-Pulley (low Row);Veslování na dolní kladce
+395;Long-Pulley, Narrow;Veslování na dolní kladce úzkým úchopem
+397;Low Box Squat - Wide Stance;Dřep na nízký box širokým postojem
+406;Lying Rotator Cuff Exercise;Cvik na rotátorovou manžetu vleže
+418;Military Press mit SZ-Bar;Military press s SZ tyčí
+423;Muscle up;Muscle-up
+427;Negative Crunches;Negativní zkracovačky
+439;Overhand Cable Curl;Biceps curl na kladce nadhmatem
+441;Overhead Squat;Overhead squat
+445;Pause Bench;Bench press s pauzou
+448;Pendelay Rows;Pendlay row
+454;Pike Push Ups;Pike kliky
+456;Pistol Squat;Pistol squat
+458;Plank;Plank
+465;Preacher Curls;Biceps curl na Scottově lavici
+468;Prone Scapular Retraction - Arms at Side;Stahování lopatek vleže na břiše s pažemi podél těla
+475;Pull-ups;Shyby
+477;Pull Ups on Machine;Shyby na stroji
+478;Push Press;Push press
+484;Rack Deadlift;Mrtvý tah z racku
+487;Rear Delt Raises;Upažování zadních delt
+490;Renegade Row;Renegade row
+493;Reverse Bar Curl;Reverzní biceps curl s tyčí
+495;Reverse Curl;Reverzní biceps curl
+498;Reverse Grip Bench Press;Bench press podhmatem
+500;Reverse Plank;Reverzní plank
+501;Ring Dips;Dipy na kruzích
+505;Roman Chair Crunch;Zkracovačky na římské lavici
+507;Romanian Deadlift;Rumunský mrtvý tah
+508;Row;Veslování
+510;Rowing, Lying on Bench;Veslování vleže na lavici
+512;Rowing seated, narrow grip;Veslování vsedě úzkým úchopem
+513;Rowing, T-bar;
+516;Front Wood Chop;Front woodchop
+527;Run;Běh
+529;Run - Interval Training;Intervalový běh
+530;Run - Treadmill;Běh na pásu
+537;Incline Bench Press - Dumbbell;Incline bench press s jednoručkami
+538;Incline Bench Press - Barbell;Incline bench press s velkou činkou
+539;Incline Bench Press - MP;Incline bench press na multipressu
+543;Shoulder Press, on Machine;Shoulder press na stroji
+545;Scissors;Nůžky
+549;Seated Triceps Press;Triceps press vsedě
+556;Side Bends on Machine;Úklony na stroji
+562;Shotgun Row;Shotgun row
+566;Shoulder Press, Barbell;Shoulder press s velkou činkou
+567;Shoulder Press, Dumbbells;Shoulder press s jednoručkami
+569;Shoulder Press, on Multi Press;Shoulder press na multipressu
+570;Shoulder Shrug;Shrug
+571;Shrugs, Barbells;Shrug s velkou činkou
+572;Shrugs, Dumbbells;Shrug s jednoručkami
+575;Shrugs on Multipress;Shrug na multipressu
+576;Side Crunch;Boční zkracovačky
+577;Side Dumbbell Trunk Flexion;Boční flexe trupu s jednoručkou
+578;Side-lying External Rotation;Vnější rotace vleže na boku
+580;Side Plank;Boční plank
+583;Side to Side Push Ups;Kliky ze strany na stranu
+584;Single-arm Preacher Curl;Jednoruční biceps curl na Scottově lavici
+590;Sitting Calf Raises;Výpony vsedě
+591;Sit-ups;Sedy-lehy
+595;Skipping - Standard;Švihadlo – standardní skákání
+598;Smith Machine Close-grip Bench Press;Bench press úzkým úchopem na Smith machine
+599;Snatch;Snatch
+604;Speed Deadlift;Rychlý mrtvý tah
+607;Splinter Sit-ups;Splinter sedy-lehy
+614;Squat Jumps;Výskoky z dřepu
+615;Squats;Dřepy
+616;Squat Thrust;Squat thrust
+621;Standing Bicep Curl;Biceps curl ve stoje
+622;Standing Calf Raises;Výpony ve stoje
+623;Standing Rope Forearm;Předloktí s lanem ve stoje
+624;Stationary Bike;Rotoped
+627;Stiff-legged Deadlifts;Mrtvý tah na propnutých nohou
+628;Straight-arm Pull Down (bar Attachment);Pulldown s propnutými pažemi s tyčí
+629;Straight-arm Pull Down (rope Attachment);Pulldown s propnutými pažemi s lanem
+630;Sumo Deadlift;Sumo mrtvý tah
+632;Sumo Squats;Sumo dřepy
+636;Superman;Superman
+650;Thruster;Thruster
+655;Tricep Dumbbell Kickback;Triceps kickback s jednoručkou
+659;Triceps Extensions on Cable;Triceps extenze na kladce
+660;Triceps Extensions on Cable With Bar;Triceps extenze na kladce s tyčí
+661;Triceps on Machine;Triceps na stroji
+672;Trunk Rotation With Cable;Rotace trupu na kladce
+674;Rowing with TRX band;
+675;Turkish Get-Up;Turkish get-up
+683;Power Clean;Power clean
+684;Underhand Lat Pull Down;Lat pulldown podhmatem
+687;Overhead Press;Overhead press
+688;Upper External Oblique;Šikmé břišní svaly – horní část
+691;Upright Row, on Multi Press;Upright row na multipressu
+693;Upright Row, SZ-bar;Upright row s SZ tyčí
+694;Upright Row w/ Dumbbells;Upright row s jednoručkami
+695;V-Bar Pulldown;Pulldown s V-úchopem
+702;Calf raises, one legged;Výpony na jedné noze
+711;Wall Handstand;Stojka u zdi
+713;Wall Pushup;Kliky u zdi
+716;Wall Slides;Wall slides
+718;Wall Squat;Dřep u zdi
+722;Weighted Step-ups;Výstupy na bednu se zátěží
+723;Wide-grip Pulldown;Pulldown širokým úchopem
+801;Dumbbell Push-Up;Kliky na jednoručkách
+802;Barbell Lunges Walking;Výpady v chůzi s velkou činkou
+803;One Arm Triceps Extensions on Cable;Jednoruční triceps extenze na kladce
+804;Sloper hanging;Vis na sloperu
+805;Tricep Pushdown on Cable;Triceps pushdown na kladce
+820;Fingerboard 20 mm edge;Fingerboard – hrana 20 mm
+821;Pullup on fingerboard;Shyby na fingerboardu
+822;Cable Rear Delt Fly;Rear delt fly na kladce
+828;Incline Bench Reverse Fly;Reverse fly na šikmé lavici
+908;Zone 2 Running;Běh v zóně 2
+909;Reverse Nordic Curl;Reverse nordic curl
+910;Nordic Curl;Nordic curl
+911;Incline Skull Crush;Francouzský tlak na šikmé lavici
+912;Straight Bar Cable Curls;Biceps curl na kladce s rovnou tyčí
+913;Reverse Preacher Curl (Close Grip);Reverzní biceps curl na Scottově lavici úzkým úchopem
+914;Reverse EZ Bar Cable Curls;Reverzní biceps curl na kladce se SZ tyčí
+915;Bus Drivers;Bus drivers
+916;Smith Press;Press na Smith machine
+917;Straight Bar Cable Front Raise;Předpažování na kladce s rovnou tyčí
+918;Seated Dumbbell Side Lateral;Upažování s jednoručkami vsedě
+919;T-Bar row;T-bar veslování
+922;Seated Cable Mid Trap Shrug;Shrug na střední trapézy na kladce vsedě
+923;Lying Dumbbell Row SS Seated Shrug;Přítahy s jednoručkami vleže + shrug vsedě
+925;Smith Machine Slight Incline Press;Incline press na Smith machine (mírný sklon)
+926;Machine chest fly;Rozpažování na stroji
+927;Suspended crossess;Cross na závěsném systému
+957;Quadriped Arm and Leg Raise;Zvedání paže a nohy ve vzporu klečmo
+958;Biceps with TRX;Biceps curl na TRX
+959;TRX Rows;Veslování na TRX
+960;Kettlebell Swing;Kettlebell swing
+961;Swimming 50m sprints;Plavání – sprinty 50 m
+962;Elliptical;Eliptický trenažér
+974;Curl with kettlebell two hands;Biceps curl s kettlebellem obouruč
+975;one-handed kettlebell curls;Biceps curl s kettlebellem jednoruč
+976;Medicine ball booklet crunch;Zkracovačky s medicinbalem (booklet)
+977;Box squat;Dřep na box
+978;Knee Raises;Zvedání kolen
+979;Leg raises pull up bar;Zvedání nohou ve visu na hrazdě
+980;commando pull-ups;Commando shyby
+981;Step-ups;Výstupy na bednu
+983;High knees;High knees
+984;Lunges;Výpady
+985;Push-up rotations;Kliky s rotací
+986;Side split squats left;Boční výpady (levá noha)
+987;Side split squats right;Boční výpady (pravá noha)
+988;Bulgarian split squats left;Bulharský dřep (levá noha)
+989;Bulgarian split squats right;Bulharský dřep (pravá noha)
+990;Kneeling kickbacks;Kickbacky v kleku
+991;Split squats left;Split squat (levá noha)
+992;Split squats right;Split squat (pravá noha)
+993;Jump rope: basic jumps;Švihadlo – základní skoky
+994;Forward arm circles;Kroužení pažemi vpřed
+995;Backward arm circles;Kroužení pažemi vzad
+996;Mountain climbers;Mountain climbers
+997;4-count burpees;Burpees na čtyři doby
+998;No push-up burpees;Burpees bez kliku
+999;Reverse lunges;Výpady vzad
+1000;Floor dips;Dipy na zemi
+1001;High plank;Plank na natažených rukou
+1002;Child's pose;Pozice dítěte
+1003;Kettlebell deadlifts;Mrtvý tah s kettlebellem
+1004;Forward shoulder rotation;Rotace ramen vpřed
+1005;Backward shoulder rotation;Rotace ramen vzad
+1006;Chin tuck;Chin tuck
+1007;Head turns;Otáčení hlavy
+1008;Left neck stretch;Protažení krku vlevo
+1009;Right neck stretch;Protažení krku vpravo
+1010;Back neck stretch;Protažení zadní strany krku
+1011;Front neck stretch;Protažení přední strany krku
+1012;Alternating bicep curls;Střídavý biceps curl
+1013;Left levator scapulae stretch;Protažení levého zdvihače lopatky
+1014;Right levator scapulae stretch;Protažení pravého zdvihače lopatky
+1015;Clockwise neck circles;Kroužení krkem po směru hodin
+1016;Counterclockwise neck circles;Kroužení krkem proti směru hodin
+1017;Neck half circles;Poloviční kroužení krkem
+1018;Head tilts;Úklony hlavy
+1019;Side plank right;Boční plank (pravá strana)
+1020;Pistol squats right;Pistol squat (pravá noha)
+1021;Calf raises, right leg;Výpony na pravé noze
+1022;Single Arm Plank to Row;Jednoruční plank s přítahem
+1027;Elevated prayer stretch;Prayer stretch na podstavci
+1028;Quadruped thoracic rotation left;Rotace hrudní páteře ve vzporu klečmo (vlevo)
+1029;Quadruped thoracic rotation right;Rotace hrudní páteře ve vzporu klečmo (vpravo)
+1080;Hindu Pushups;Hindu kliky
+1081;Shoulder dislocates;Shoulder dislocates
+1082;Bent over row to external rotation;Přítahy v předklonu s vnější rotací
+1083;YWTs;YWT
+1084;Dumbbell Floor Press;Floor press s jednoručkami
+1086;Close-grip Press-ups;Kliky úzkým úchopem
+1087;Dumbbell Hang Power Cleans;Hang power clean s jednoručkami
+1088;Dumbbell sumo deadlift;Sumo mrtvý tah s jednoručkou
+1089;Medicine ball twist;Twist s medicinbalem
+1090;Vpushup;V-kliky
+1091;Plank Shoulder Taps;Plank s dotyky ramen
+1092;Bag training;Trénink na boxovacím pytli
+1093;Rowing Machine;Veslovací trenažér
+1094;Seated Bench Press;Bench press vsedě
+1096;Abduction while standing;Unožování ve stoje
+1098;Seated rear delt rise;Upažování zadních delt vsedě
+1099;Dynamic side hold;Dynamické boční držení
+1100;Wall balls;Wall balls
+1101;Horizontal traction isometry;
+1102;Alternate back lunges;Střídavé výpady vzad
+1103;walking bridge;Walking bridge
+1104;Walking;Chůze
+1105;Seated Knee Tuck;Přitahování kolen vsedě
+1109;Cable Concentration Curl;Koncentrační curl na kladce
+1111;Push-Ups | Incline;Kliky s rukama na vyvýšeném podkladu
+1112;Push-Ups | Decline;Kliky s nohama nahoře
+1113;Push-Ups | Parallettes;Kliky na parallettes
+1114;Rest (for timed workouts);
+1115;3D lunge warmup;3D výpady (rozcvička)
+1116;Dumbbell farmer's carry;Farmářská chůze s jednoručkami
+1117;Seated Cable Row;Veslování na kladce vsedě
+1119;Remo maquina agarre estrecho;Veslování na stroji úzkým úchopem
+1120;Remo maquina agarre estrecho supino;Veslování na stroji úzkým podhmatem
+1125;Wide-grip supinated lat pulldown;Lat pulldown širokým podhmatem
+1127;Close-grip supinated lat pulldown;Lat pulldown úzkým podhmatem
+1131;Cable glute extension;Zanožování na kladce
+1132;Machine glute extension;Zanožování na stroji
+1136;Neutral-grip chest pulldown;Pulldown k hrudi neutrálním úchopem
+1137;High-pulley pullover;Pullover na horní kladce
+1138;Incline bench pulldown;Pulldown na šikmé lavici
+1141;Arabesque;Arabeska
+1143;Seated Back Extension Machine;Extenze zad na stroji vsedě
+1185;Triceps Pushdown;Triceps pushdown
+1186;One Arm Bent Row;Jednoruční přítahy v předklonu
+1188;Side bend;Úklony
+1192;Alternating Biceps Curls With Dumbbell;Střídavý biceps curl s jednoručkami
+1193;Russian Twist;Russian twist
+1194;Pallof Press;Pallof press
+1195;Side Slides + Squats;Boční sunutí + dřepy
+1196;Wall Drills;Wall drills
+1198;Inverted Rows;Inverted row
+1200;Tibialis raises;Tibialis raises
+1201;Dragon squat;Dragon squat
+1202;Side Lying Hip Abduction;Unožování vleže na boku
+1203;Calf raises, left leg;Výpony na levé noze
+1204;Cycling cardio session;Kardio na kole
+1205;Wrist curl, dumbbells;Zápěstní curl s jednoručkami
+1207;Scorpion Kick;Scorpion kick
+1208;Prisoner Squat;Prisoner squat
+1209;Shoulder width three-point push-up;Kliky o třech bodech v šíři ramen
+1210;Skydiver with arms in T-position;Skydiver s pažemi do T
+1214;Front lever tuck;Front lever tuck
+1215;Reverse Snow Angel;Reverse snow angel
+1216;Recruitment Pulls;Recruitment pulls
+1217;Finger Pushup;Kliky na prstech
+1218;knee push-ups;Kliky na kolenou
+1219;Australian pull-ups;Australské shyby
+1223;Claps over the head;Tlesknutí nad hlavou
+1224;Dumbbell drag curls;Drag curl s jednoručkami
+1225;Dumbbell wide bicep curls;Biceps curl s jednoručkami širokým úchopem
+1226;Dumbbell bicep curl to press;Biceps curl do tlaku s jednoručkami
+1227;Dumbbell rear delt row;Přítahy na zadní delty s jednoručkami
+1228;Dumbbell close grip bench press;Bench press úzkým úchopem s jednoručkami
+1230;Triceps stretch left;Protažení tricepsu (levá paže)
+1231;Triceps stretch right;Protažení tricepsu (pravá paže)
+1232;Standing biceps stretch left;Protažení bicepsu ve stoje (levá paže)
+1233;Standing biceps stretch right;Protažení bicepsu ve stoje (pravá paže)
+1234;Dumbbell Single-leg Hip Thrust;Jednonohý hip thrust s jednoručkou
+1238;Frog stand;Frog stand
+1239;Standing Calf Stretch;Protažení lýtek ve stoje
+1240;Standing Soleus Stretch;Protažení soleu ve stoje
+1241;Exercise Band Dorsiflexion;Dorzální flexe s odporovou gumou
+1242;Exercise Band Plantarflexion;Plantární flexe s odporovou gumou
+1243;Double Leg Calf Raise;Výpony na obou nohou
+1244;Yoga exercise: Cow-cat;
+1245;Front Lever;Front lever
+1246;TRX roll out;Roll out na TRX
+1248;Ice cream maker;Ice cream maker
+1252;Front lever pull-up;Shyb ve front leveru
+1259;TRX Obliques;Šikmé břišní svaly na TRX
+1260;TRX hammer curl;Hammer curl na TRX
+1261;TRX gorilla biceps curl;Gorilla biceps curl na TRX
+1262;Trx Single Arm Bicep Curl;Jednoruční biceps curl na TRX
+1263;Back bridge;Gymnastický most
+1266;TRX Tricep Extension;Triceps extenze na TRX
+1269;TRX dips;Dipy na TRX
+1270;Low Pulley Cable Fly;Rozpažování na dolní kladce
+1273;Pullover;Pullover
+1274;Sitting Calf Stretch (Dorsiflexion);Protažení lýtek vsedě (dorzální flexe)
+1275;Plantarflexion Stretch with Band;Protažení plantární flexe s odporovou gumou
+1280;Biceps Close Grip Pull Down;Biceps pulldown úzkým úchopem
+1282;Chin-up Isometric Hold;Izometrické držení shybu podhmatem
+1283;Incline Chest-Supported Dumbbell Row;Přítahy s jednoručkami na šikmé lavici s oporou hrudníku
+1284;Pseudo Planche Push-up;Pseudo planche kliky
+1285;Talons fesses;Butt kicks
+1286;Dynamic Planche;Dynamic planche
+1287;Reach ups;Reach ups
+1288;Dynamic side plank;Dynamický boční plank
+1289;Seated Dumbbell Curls;Biceps curl s jednoručkami vsedě
+1290;Reverse Grip Barbell Curls;Reverzní biceps curl s velkou činkou
+1292;Reverse-grip pull-ups;
+1293;One armed push-ups;Jednoruční kliky
+1294;Single-leg hamstring curl;Jednonohý leg curl
+1296;Low-Cable Cross-Over - NB;Cable crossover zdola
+1298;High-Cable Cross Tricep Extention - NB;Triceps extenze na horní kladce křížem
+1302;JM Press;JM press
+1303;Helms Row;Helms row
+1304;Meadows Row;Meadows row
+1307;Front Plank;Přední plank
+1312;Bodyweight Squat HD;Dřepy s vlastní vahou
+1314;Jumping Jack HD;
+1318;High Knee Skips HD;High knee skips
+1320;Bench Dips On Floor HD;Dipy na lavici
+1324;Bodyweight lunge HD;Výpady s vlastní vahou
+1325;Lateral Push Off;Boční odraz
+1333;Forearm Curls (underhand grip);Curl předloktí podhmatem
+1336;Triceps Overhead (Dumbbell);Triceps extenze nad hlavou s jednoručkou
+1338;Shoulder Raise (Dumbbell);Zdvih ramen s jednoručkami
+1348;Lower Back Extensions;Extenze dolní části zad
+1353;Dumbbell Hex Press;Hex press s jednoručkami
+1360;Double Kettlebell Clean and Press;Clean and press se dvěma kettlebelly
+1361;Double Kettlebell Front Squat;Přední dřep se dvěma kettlebelly
+1363;Blackroll;Blackroll
+1366;Dumbbell Split Squat;Split squat s jednoručkami
+1370;Dumbbell Deadlift;Mrtvý tah s jednoručkami
+1372;Triceps Dips (Assisted);Dipy s dopomocí
+1373;box jumps;Box jumps
+1374;Rotary Torso Machine;Rotační stroj na trup
+1376;Recumbent Bike;Recumbent rotoped
+1377;Torso Twist;Torso twist
+1378;Cable Lateral Raises (Single Arm);Jednoruční upažování na kladce
+1380;Band pull-aparts;Band pull-apart
+1381;Upper Back;Horní záda
+1384;Pullover Machine;Pullover na stroji
+1387;Hamstring Kicks;Hamstring kicks
+1388;Single Leg RDL;Jednonohý rumunský mrtvý tah
+1390;Toe Touch;Předklon s dotykem špiček
+1391;Elephant Walks;Elephant walks
+1392;Good Morning;Good morning
+1393;Single Leg Hamstring Stretch;Protažení hamstringů jedné nohy
+1394;Sit & Reach;Sit and reach
+1395;Crossbody Leg Swings;Švihy nohou křížem
+1396;Standing Pancake;Pancake ve stoje
+1397;Standing Pancake Good Morning;Pancake good morning ve stoje
+1398;Hamstring Chokes;Hamstring chokes
+1399;Roll Down;Roll down
+1400;Crossbody Hamstring Stretch;Křížové protažení hamstringů
+1406;Plank-to-Elbow Extension;Plank z loktů do natažených rukou
+1407;Cossack squat;Kozácký dřep
+1408;Wall-sit;Sed u zdi
+1409;Dragon-flag;Dragon flag
+1410;Plank with Alternating Leg Lift;Plank se střídavým zvedáním nohou
+1411;Heel Touches;Heel touches
+1412;bicycle crunches;Bicycle crunch
+1414;Hack Squats;Hack dřepy
+1415;Dumbbell Crunches;Zkracovačky s jednoručkou
+1424;Biceps Curl Machine;Biceps curl na stroji
+1425;Toe Taps;Toe taps
+1426;Standing Side Crunches;Boční zkracovačky ve stoje
+1429;Dumbbell Shoulder Rotations;Rotace ramen s jednoručkami
+1430;Plate Pinch Hold;Držení kotouče štipem
+1433;Reverse Wood Chops;Reverse woodchop
+1434;Lat Pull DB;Lat pull s jednoručkami v předklonu
+1435;Scapula Pulls;Scapula pulls
+1436;Pin Bench Press BB;Bench press z pinů s velkou činkou
+1437;Pin Squat;Dřep z pinů
+1438;Clean;Clean
+1439;Pin OHP;Overhead press z pinů
+1440;Push OHP;Overhead push press
+1441;Incline OHP DB;Incline overhead press s jednoručkami
+1442;Kreis Press DB;Kruhový press s jednoručkami na šikmé lavici
+1443;Shoulder Raise Side and Front DB;Upažování a předpažování s jednoručkami
+1445;Jerk OL;Jerk
+1446;Clean and Jerk OL;Clean and jerk
+1447;Snatch OL;
+1448;Seated W Curl;Seated W curl
+1449;ClimbMill;ClimbMill
+1450;Cobra Stretch;Protažení kobra
+1451;Torso rotation stretch;Protažení rotace trupu
+1452;Knee to Chest Stretch;Protažení koleno k hrudi
+1455;Towel Superman;Superman s ručníkem
+1457;Cable Press Around;Cable press around
+1458;Cross-Body Cable Y-Raise;Y-raise na kladce křížem
+1461;No Leg Drive Dumbbell Chest Press;Chest press s jednoručkami bez práce nohou
+1462;punches;Boxerské údery
+1463;Dumbbell Underhand Dead Row;Dead row s jednoručkami podhmatem
+1464;Pause Hack Squats;Hack dřepy s pauzou
+1465;Spider Curl;Spider curl
+1466;Calf Raise using Hack Squat Machine;Výpony na hack squat stroji
+1467;Incline Close Grip Barbell Bench Press;Incline bench press s velkou činkou úzkým úchopem
+1468;Floor Skull Crusher;Francouzský tlak vleže na zemi
+1469;Bent over Cable Flye;Rozpažování v předklonu na kladce
+1470;1-Arm Half-Kneeling Lat Pulldown;Jednoruční lat pulldown v polokleku
+1471;Kroc Row;Kroc row
+1472;Cable Shrug-In;Shrug-in na kladce
+1473;Reverse Cable Flye;Reverse fly na kladce
+1474;W-Raise;W-raise
+1475;Black Widow Knee Slides;Black widow knee slides
+1476;Butterfly Sit Up;Butterfly sedy-lehy
+1477;Seated Corkscrew;Seated corkscrew
+1478;Levitation Crunch;Levitation crunch
+1479;Sit Up Elbow Thrust;Sedy-lehy s tlakem lokty
+1480;Lying Triceps Extensions;Triceps extenze vleže
+1481;Drag Pushdown;Drag pushdown
+1482;Dumbbell Cheat Curl;Cheat curl s jednoručkami
+1483;Bizeps Curls Trifecta;Biceps curl trifecta
+1484;Omni Cable Cross-over;Omni cable crossover
+1485;Rocking Triceps Pushdown;Triceps pushdown s kolébáním
+1486;Alternating High Cable Row;Střídavé veslování na horní kladce
+1487;Hyper Y W Combo;Hyper Y-W kombinace
+1489;Plank Jacks;Plank jacks
+1490;Lying Triceps Kickback;Triceps kickback vleže
+1492;High Row;High row
+1493;Bayesian Curl;Bayesian curl
+1496;DB Upper Chest Variation;Bench press s jednoručkami na horní prsa
+1497;DB Underhand bench press;Bench press s jednoručkami podhmatem
+1498;Elbows Tucked DB Bench Press;Bench press s jednoručkami s lokty u těla
+1501;Alternative DB Gorilla rows;Gorilla row s jednoručkami
+1502;DB Cross Body Hammer Curls;Hammer curl s jednoručkami křížem
+1503;Dumbbell Frog Press;Frog press s jednoručkami
+1504;Dumbbell Bradford press;Bradford press s jednoručkami
+1508;High-Incline Smith Machine Press;Incline press na Smith machine (vysoký sklon)
+1509;Cable Tricep Kickback;Triceps kickback na kladce
+1510;Neutral Grip Lat Pulldown;Lat pulldown neutrálním úchopem
+1511;Kong Curl;Kong curl
+1512;Drop Curl;Drop curl
+1513;Overhead Cable Tricep Extension;Triceps extenze nad hlavou na kladce
+1514;Lateral Walk;Boční chůze
+1515;Leg Press Toe Press;
+1516;Handstand;Stojka
+1519;Overhead Triceps Extension;Triceps extenze nad hlavou
+1521;Pendular hack;Pendular hack
+1523;Sled Push;Sled push
+1524;Battle Ropes;Battle ropes
+1525;Ball Slams;Ball slams
+1526;Ski Machine;Ski machine
+1527;Pendulum Squat;Pendulum squat
+1528;Glute Drive;Glute drive
+1529;Toes to bar;Toes to bar
+1530;Lying Dumbbell Curls;Biceps curl s jednoručkami vleže
+1531;Cable Curls;
+1536;Delt Stretch;Protažení deltů
+1537;Pull-up Isometric Hold;Izometrické držení shybu
+1545;Archer Pull Up;Archer shyby
+1546;Larsen Press;Larsen press
+1548;Stair Master;Stairmaster
+1551;Push-Up;Kliky
+1554;Clap Push-UP;Kliky s tlesknutím
+1556;Devil’s Press;Devil's press
+1567;Alternating dumbbell hammer curl;Střídavý hammer curl s jednoručkami
+1572;Bird Dog;Bird dog
+1573;Ab wheel;Ab wheel
+1574;Schwimmen;Plavání
+1575;Standing Dowel Shoulder press;Shoulder press s tyčí ve stoje
+1576;Snap Down;Snap down
+1577;Bretzel stretch;Protažení bretzel
+1578;Hip hinge;Hip hinge
+1579;Bronco;Bronco
+1580;Perpendicular Unilateral Landmine Row;Landmine row jednoruč kolmo
+1581;Trap press;Trap press
+1582;Side-laying interior rotation;Vnitřní rotace vleže na boku
+1583;Supine press;Supine press
+1584;March or jog in place;Pochod nebo jogging na místě
+1589;Leg and hip stretch;Protažení nohy a kyčle
+1590;Arm and neck stretch;Protažení paže a krku
+1591;Deep breathing (standing or seated);Hluboké dýchání (ve stoje nebo vsedě)
+1592;Guided or free meditation;
+1593;Smith Machine Split Squat;Split squat na Smith machine
+1602;Dumbbell Scaption;Scaption s jednoručkami
+1603;Leg curl with elastic;Leg curl s odporovou gumou
+1604;Sliding Lateral Lunge;Boční výpad s kluzákem
+1605;Copenhagen Adduction Exercise;Copenhagen adduction
+1606;Arm Raises (T/Y/I);Zvedání paží (T/Y/I)
+1607;Typewriter Pull-ups;Typewriter shyby
+1608;Bodyweight Biceps Curl;Biceps curl s vlastní vahou
+1612;kettlebell sumo deadlift;Sumo mrtvý tah s kettlebellem
+1613;rubber band glute kickback;Glute kickback s odporovou gumou
+1615;Treadmill Cardio;Kardio na běžeckém pásu
+1616;Dumbbell donkey kick;Donkey kick s jednoručkou
+1618;Stationary bike cardio;Kardio na rotopedu
+1620;Seated Dumbbell Calf Raise;Výpony vsedě s jednoručkami
+1621;Unilateral Cable row;Jednoruční veslování na kladce
+1630;Blaze;Blaze
+1634;Rope Pullover/row;Pullover/veslování s lanem
+1635;Modified pulldown;Modifikovaný pulldown
+1637;Single arm row;Jednoruční veslování
+1638;Barbell Clean and press;Clean and press s velkou činkou
+1639;Dumbbell Bent Over Face Pull;Face pull s jednoručkami v předklonu
+1640;Dumbbell Front Squat;Přední dřep s jednoručkami
+1641;Kettlebell One Legged Deadlift;Jednonohý mrtvý tah s kettlebellem
+1642;Dumbbell Hip Thrust;Hip thrust s jednoručkou
+1648;Weighted Crunch;Zkracovačky se zátěží
+1650;Dumbbell Side Bend;Úklony s jednoručkou
+1651;Dumbbell Rear Lunge;Výpady vzad s jednoručkami
+1652;Dumbbell Romanian Deadlift;Rumunský mrtvý tah s jednoručkami
+1653;Dumbbell Side Squat;Boční dřep s jednoručkou
+1654;Machine Lateral Raise;Upažování na stroji
+1656;Cable Chest Press - Decline;Decline chest press na kladce
+1657;Preacher Curl - Internally Rotated;Biceps curl na Scottově lavici s vnitřní rotací
+1658;Preacher Curl - Externally Rotated;Biceps curl na Scottově lavici s vnější rotací
+1659;Lat Pulldown - Cross Body Single Arm;Jednoruční lat pulldown křížem
+1660;Cable Chest Press - Incline;Incline chest press na kladce
+1661;Cable Triceps Press;Triceps press na kladce
+1662;Cable Tri Extension - Internal Rotation;Triceps extenze na kladce s vnitřní rotací
+1666;Curl  - With Shoulder Elevated;Biceps curl se zvednutým ramenem
+1668;One Arm Overhead Cable Tricep Extension;Jednoruční triceps extenze nad hlavou na kladce
+1670;Leg Swings (Front–Back);Švihy nohou (předozadní)
+1672;Seated Hip Abduction;Unožování vsedě
+1679;Wall Angels;Wall angels
+1680;seated figure four;Protažení čtyřka vsedě
+1683;Zottman curl;Zottman curl
+1684;Dumbbell Thruster;Thruster s jednoručkami
+1686;Glute Bridge Single-Arm Press;Glute bridge s jednoručním tlakem
+1687;Bear crawl pull through;Bear crawl pull through
+1688;Kickstand RDL;Kickstand RDL
+1689;Cable Fly Middle Chest;Rozpažování na kladce na střední prsa
+1690;Cable Fly Upper Chest;Rozpažování na kladce na horní prsa
+1691;Cable Fly Lower Chest;Rozpažování na kladce na spodní prsa
+1693;Incline Static Hold;Incline static hold
+1694;Flat Machine Press;Bench press na stroji
+1695;Pull-Ups (Wide Grip);Shyby širokým úchopem
+1696;Pull-Ups (Neutral Grip);Shyby neutrálním úchopem
+1698;Barbell Row (Overhand);Přítahy v předklonu s velkou činkou nadhmatem
+1699;Barbell Row (Underhand);Přítahy v předklonu s velkou činkou podhmatem
+1700;Barbell Romanian Deadlift (RDL);Rumunský mrtvý tah s velkou činkou
+1701;One-Arm Heavy Row;Jednoruční těžké přítahy
+1702;Jalón al pecho con agarre ancho;
+1703;Patadas traseras;Triceps kickback s jednoručkou na lavici
+1704;Tuck L-sit;Tuck L-sit
+1706;Bulgarian Squat with Dumbbells;Bulharský dřep s jednoručkami
+1709;Reverse Fly Standing;Reverse fly ve stoje
+1710;Butchers Block Stretch;Protažení butcher's block
+1711;Sleeper Stretch;Sleeper stretch
+1712;Horizontal Shoulder Flexion Stretch;Protažení horizontální flexe ramene
+1713;Doorway Pectoral Stretch;Protažení prsou ve dveřích
+1714;Shoulder Dumbbell Pendular Exercise;Kyvadlový cvik ramene s jednoručkou
+1715;Shoulder External Rotation with Dumbbell;Vnější rotace ramene s jednoručkou
+1716;Incline Shoulder Press Up;Incline shoulder press up
+1717;Neck extension;Záklon krku
+1718;Remo alto polea alta;Veslování na horní kladce s oporou
+1723;Glute Kickback (Machine);Glute kickback na stroji
+1724;Standing Adduction (Cable);Přitahování nohy na kladce ve stoje
+1725;Seated Row (Machine);Veslování na stroji vsedě
+1726;Straight-Arm Pulldown (Cable);Pulldown s propnutými pažemi na kladce
+1727;Side Straight-Arm Pulldown (Cable);Boční pulldown s propnutými pažemi na kladce
+1728;Shoulder Internal Rotation (Cable);Vnitřní rotace ramene na kladce
+1729;Shoulder External Rotation (Cable);Vnější rotace ramene na kladce
+1730;Side Lateral Raise (Cable);Upažování na kladce
+1731;Front Raise (Cable);Předpažování na kladce
+1732;Face pulls with yellow/green band;Face pull s odporovou gumou
+1733;Isometric Squat to Failure;Izometrický dřep do selhání
+1734;Single-Leg Lunge with Kettlebell:;Jednonohý výpad s kettlebellem
+1735;Single-leg side glute press;Jednonohý boční glute press
+1736;Single-Leg Deadlift with Dumbbell;Jednonohý mrtvý tah s jednoručkou
+1737;Assisted chin-ups;Shyby podhmatem s dopomocí
+1738;Neutral-grip pull-ups or TRX rows;Shyby neutrálním úchopem nebo přítahy na TRX
+1739;Shrimp Squat;Shrimp squat
+1740;Single Leg Glute Bridge;Jednonohý glute bridge
+1741;L-Sit Pull-ups;L-sit shyby
+1742;Back Lever;Back lever
+1743;Windshield Wipers;Windshield wipers
+1744;Machine Side Lateral Raises;
+1745;Cable Front Raise with a small bar;Předpažování na kladce s krátkou tyčí
+1747;Smith machine squat;Dřep na Smith machine
+1748;Machine Hip Abduction;Unožování na stroji
+1751;Cable pull through;Pull through na kladce
+1752;Side lateral raise - Front (Cable);Upažování na kladce čelem ke kladce
+1753;Side lateral raise - Back (Cable);Upažování na kladce zády ke kladce
+1754;45° lateral raises;Upažování pod 45°
+1755;Shoulder Y-pull cable;Y-pull na kladce
+1766;Plank Reach;Plank s dotykem vpřed
+1771;Wrist curl, cable;Zápěstní curl na kladce
+1772;Reverse crunch;Obrácené zkracovačky
+1773;Legend Incline Bench Press;Incline bench press na stroji Legend
+1774;Chair dips;Dipy na židli
+1775;Pec deck rear delt fly;Rear delt fly na pec decku
+1776;Suitcase Carry;Suitcase carry
+1777;Deficit Push ups;Deficit kliky
+1778;Supino inclinado;Incline bench press
+1779;Landmine Rotation;Landmine rotace
+1795;unilateral cross body cable pull down;Jednostranný pulldown na kladce křížem
+1801;Barbell Full Squat;Hluboký dřep s velkou činkou
+1803;Trap Bar Squat;Dřep s trap barem
+1804;ankle dorsiflexion rocks;Kolébání kotníku v dorzální flexi
+1807;Behind the Back Cable Lateral Raise;Upažování na kladce za zády
+1808;Parallel Bar Hold;Držení na bradlech
+1809;Reverse Hyperextension;Reverzní hyperextenze
+1810;Sphinx;Pozice sfingy
+1822;Open Book;Open book
+1823;Clamshell;Clamshell
+1824;Dumbell Tate Press;Tate press s jednoručkami
+1825;Chest-Supported Rear Delt Raise;Upažování zadních delt s oporou hrudníku
+1826;Band pull-apart with external rotation;Band pull-apart s vnější rotací
+1827;Double-Leg Abdominal Press;Double-leg abdominal press
+1828;Abdominal Draw-In;Zatahování břicha
+1829;Landmine Squat to Press;Landmine dřep s tlakem
+1830;Barbell Step Back Lunge;Výpady vzad s velkou činkou
+1831;Hammerstrength Decline Chest Press;Decline chest press na Hammer Strength
+1832;Ring Support Hold;Držení v podporu na kruzích
+1833;Floor Glider Hamstring Curls;Leg curl na kluzácích
+1834;Trap-3 Raise;Trap-3 raise
+1835;External Rotation Stretch;Protažení vnější rotace
+1838;Banded Shoulder Drills;Mobilizace ramen s odporovou gumou
+1839;Solo Hip Flexor Stretch;Samostatné protažení flexorů kyčle
+1840;Bent-Leg Hamstring Stretch;Protažení hamstringů s pokrčenou nohou
+1841;Seated Shoulder Extension Stretch;Protažení extenze ramene vsedě
+1842;Banded Clamshell;Clamshell s odporovou gumou
+1843;Butterfly Stretch;Protažení motýlek
+1844;Frog Stretch;Protažení žába
+1845;Seated Pancake Good Morning;Pancake good morning vsedě
+1846;Horse Stance (Side Splits);Horse stance (boční rozštěp)
+1847;Straddle L-Sit;Straddle L-sit
+1852;L-sit;L-sit
+1853;L-Sit (Foot Supported);L-sit s oporou nohou
+1854;Calves foam roller;Foam roller na lýtka
+1855;Hamstring Foam roller;Foam roller na hamstringy
+1856;Foam Roller Anterior tibialis;Foam roller na přední holenní sval
+1857;Foam Roller Iliotibial band;Foam roller na iliotibiální trakt
+1858;Foam Roller quadriceps;Foam roller na kvadriceps
+1859;Foam Roller Gluteus;Foam roller na hýždě
+1860;Foam Roller Adductors;Foam roller na adduktory
+1861;Side stretch;Boční protažení
+1862;Hip Circles;Kroužení kyčlemi
+1863;Hip Crossover;Hip crossover
+1864;Ankle Roll;Kroužení kotníkem
+1865;Banded Ankle Mobility;Mobilita kotníku s odporovou gumou
+1867;Hip Flexor Stretch;Protažení flexorů kyčle
+1868;Lunge with Twist Stretch;Protažení výpad s rotací
+1869;Lying Figure Four Stretch;Protažení čtyřka vleže
+1870;Lying Hamstring Stretch with Band;Protažení hamstringů vleže s odporovou gumou
+1872;Pigeon Stretch;Protažení holubice
+1874;Runners Lunge Stretch;Protažení běžecký výpad
+1875;Standing IT Band Stretch;Protažení iliotibiálního traktu ve stoje
+1876;Supported Calf Stretch;Protažení lýtek s oporou
+1877;Banded Scapular Retraction;Stahování lopatek s odporovou gumou
+1879;Incline DB Y-Raise;Y-raise s jednoručkami na šikmé lavici
+1881;DB Wrist Extension;Extenze zápěstí s jednoručkou
+1882;High-Cable Lateral Raise;Upažování na horní kladce
+1884;Shinbox IR Stretch;Shinbox IR stretch
+1885;YTWL Exercise;YTWL
+1886;Supine Hip Abduction;Unožování vleže na zádech
+1889;Decline Bench Leg Raise;Zvedání nohou na šikmé lavici hlavou dolů
+1893;Overhead Barbell Press;Overhead press s velkou činkou
+1900;Tricep Rope Pushdowns;Triceps pushdown s lanem
+1901;Clean and Press;Clean and press
+1902;Weighted push-ups;Kliky se zátěží
+1904;Pec Deck;Pec deck
+1905;Pullback;Pullback
+1906;Hip Bridge;Hip bridge
+1907;Unilateral Lunges;Jednonohé výpady
+1908;Butterfly Superman;Butterfly superman
+1909;Leg Wheel;Leg wheel
+1910;Kneeling Superman;Superman v kleku
+1911;Cat Plank;Cat plank
+1912;Core Rotation;Rotace trupu
+1913;Unilateral Hip Thrust;Jednonohý hip thrust
+1914;Isometria alle parallele;Izometrické držení na bradlech
+1915;Quadruped Hip Abduction;Unožování ve vzporu klečmo
+1916;Tuck planche;Tuck planche
+1918;Legend Chest Press;Chest press na stroji Legend
+1919;Extreme Pec Stretch;Extrémní protažení prsou
+1920;Extreme Shoulder Stretch;Extrémní protažení ramen
+1921;Extreme Lat Stretch;Extrémní protažení latů
+1922;Seated Cable chest fly;Rozpažování na kladce vsedě
+1924;3008 Abdominal Crunch;
+1925;Barbell Silverback Shrug;Silverback shrug s velkou činkou
+1927;Inverted Lat Pull Down;Inverted lat pulldown
+1928;Seated V-Grip Row;Veslování vsedě s V-úchopem
+1929;Assisted Pull-Up;Shyby s dopomocí
+1931;Dumbbell Curl;Curl s jednoručkou
+1933;Abdominal Crunch;Břišní zkracovačky
+1935;Belt Squat;Belt squat
+1936;Cable Rear-Delt Fly (single arm);Jednoruční rear delt fly na kladce
+1938;Cat-Cow;Cat-cow
+1939;Neck CARs;Neck CARs
+1940;Diaphragmatic Breathing;Brániční dýchání
+1947;dumbbell snatch;Snatch s jednoručkou
+1948;1 Leg Box Squat;Jednonohý dřep na box
+1949;Limber 11;Limber 11
+1950;Foam Roll IT Band;
+1952;SMR Glutes (lax ball);Masáž hýždí lacrosse míčkem
+1953;Bent-knee Iron Cross;Iron cross s pokrčenými koleny
+1954;Roll-overs into V-sits;Roll-over do V-sedu
+1956;Fire Hydrant Circles;Fire hydrant circles
+1959;Seated Piriformis Stretch;Protažení piriformis vsedě
+1960;Rear-foot-elevated Hip Flexor Stretch;Protažení flexorů kyčle se zadní nohou na podstavci
+1962;Step Jack;Step jack
+1963;Slow Squat;Pomalý dřep
+1964;Wide Push-Up;Kliky širokým úchopem
+1965;Marching High Knees;Pochodování s vysokými koleny
+1966;1/2 Kneeling Thoracic Rotation;Rotace hrudní páteře v polokleku
+1967;lento avanti seduto;Shoulder press s jednoručkami vsedě
+1968;Single-arm dumbbell shoulder press;Jednoruční shoulder press s jednoručkou
+1969;Single-arm cable pushdown;Jednoruční triceps pushdown na kladce
+1970;Kettlebell sumo high pull;Sumo high pull s kettlebellem
+1971;Mentzer Pulldown;Mentzer pulldown
+1972;Single-Arm Lat Pulldown;Jednoruční lat pulldown
+2447;Hip Airplane;Hip airplane
+2448;Reverse Clamshell;Reverse clamshell
+2449;Clamshell to Reverse Clamshell;Clamshell do reverse clamshell
+2452;Curl De Muñeca Con Barra;
+2454;YTW Raises;YTW raises
+2478;Glute-Ham Raise;Glute-ham raise
+2480;Easy Continuous Swim (Freestyle);Plynulé plavání (kraul)
+2481;Kick with Board;Plavání nohama s deskou
+2482;Bobbing Exhale Drill;Bobbing exhale drill
+2483;Wall-Hold Rotation;Rotace s oporou o zeď
+2484;Side-Kick Breathing (Kickboard);Dýchání při bočním kopání (kickboard)
+2485;Stroke-and-Roll Drill;Plavecký drill: záběr a rotace
+2486;Recovery Bobbing;Recovery bobbing
+2487;Cool-Down Swim;Vyplavání
+2488;Posterior Pelvic Tilt;Zaklopení pánve vzad
+2494;Band Terminal Knee extension;Terminal knee extension s odporovou gumou
+2523;Serratus Wall Slide Stretch;Protažení serratu u zdi
+2525;Couch Stretch;Couch stretch
+2526;Long Lunge Pulse Stretch;Protažení dlouhý výpad s pulzováním
+2527;Front Split Stretch;Protažení rozštěp
+2528;Squat Sky Reach Stretch;Protažení hluboký dřep s dosahem nahoru
+2529;Explosive Push-Ups;Explozivní kliky
+2530;Russian Push Ups;Ruské kliky
+2531;elbow lever;Elbow lever
+2532;Planche Lean Hold;Planche lean hold
+2533;Arch Hang;Vis v prohnutí
+2535;Leg Extension Isometric;Leg extension izometricky
+2536;Bench Press Isometric;Bench press izometricky
+2537;Overhead Press Isometric;Overhead press izometricky
+2538;Lateral Raise Isometric;Upažování izometricky
+2539;Preacher Curl Isometric;Biceps curl na Scottově lavici izometricky
+2540;Lat Pulldown Isometric;Lat pulldown izometricky
+2541;Triceps Pushdown Isometric;Triceps pushdown izometricky
+2542;Boxing;Box
+2543;Wrist circles;Kroužení zápěstím
+2549;Retro Treadmill Walking;Chůze pozadu na pásu
+2555;Kegel Exercise;Kegelovy cviky
+2557;Supported Split Squat;Split squat s oporou
+2564;90/90 Breathing;Dýchání 90/90
+2613;90/90 Hip Switches;90/90 hip switch
+2614;Adductor Rock Backs;Rock backs na adduktory
+2615;Elevated Hamstring Stretch;Protažení hamstringů na podstavci
+2616;Single-leg BOSU balance;Stoj na jedné noze na BOSU
+2617;Quad Sets;Quad sets
+2618;Hip-Out and Hip-In Lateral Steps;Boční kroky s kyčlemi ven a dovnitř
+2619;Single-Leg Soft-Landing Holds;Jednonohé měkké dopady s výdrží
+2620;Reverse V-Squat;Reverse V-squat
+2621;Box Handstand Push-up;Kliky ve stojce na boxu
+2622;Banded Front Raise;Předpažování s odporovou gumou
+2623;Plate-Loaded Lat Pulldown;Lat pulldown na kotoučovém stroji
+2624;Lean-Away Cable Lateral Raise;Upažování na kladce v náklonu
+2633;Preacher Curl Machine;Biceps curl na Scottově lavici na stroji
+2635;Seated Band Row;Veslování s odporovou gumou vsedě
+2636;FlexBar Wrist Extension;Extenze zápěstí s FlexBarem
+2637;FlexBar Wrist Flexion;Flexe zápěstí s FlexBarem
+2638;FlexBar Tyler Twist;Tyler twist s FlexBarem
+2645;Squat -> Stand Coordination;Koordinace dřep–vzpřim
+2655;Gentle Reverse Kegels;Jemné reverzní Kegelovy cviky
+2656;Happy Baby;Happy baby
+2661;Dumbbell Calf Raise;Výpony s jednoručkami
+2662;Paused Squats;Dřepy s pauzou
+2663;Single-Arm Cable Row with Rotation (Floor);Jednoruční veslování na kladce s rotací vsedě na zemi
+2664;Seated Knee Extension with Overpressure;Extenze kolena vsedě s přetlakem
+2665;Banded Monster Walk;Monster walk s odporovou gumou
+2666;Step Calf Stretch;Protažení lýtek na schodu
+2667;Single-Leg Balance with Eyes Closed;Stoj na jedné noze se zavřenýma očima
+2668;Single-Leg Balance with Kettlebell Circles;Stoj na jedné noze s kroužením kettlebellem
+2669;Bent Over Dumbbell Rows (Two Arms);Přítahy v předklonu s jednoručkami
+2670;Alternate Walking;Střídavá chůze
+2671;Radio Taiso;Radio taiso
+2672;Kelso Shrugs;Kelso shrug
+2673;Stomach Vacuum;Stomach vacuum
+2674;Captain's Chair Knee Raise;Zvedání kolen v captain's chair
+2675;Captain's Chair Oblique Knee Raise;Šikmé zvedání kolen v captain's chair
+2676;Weighted neck flexion;Flexe krku se zátěží
+2677;Single leg press;Jednonohý leg press
+2678;Incline Row - Rings;Přítahy na kruzích
+2679;Tyson push-ups;Tyson kliky
+2680;Wrist rocks;Wrist rocks
+2681;Scapular Pushups;Scapular kliky
+2682;Dumbbell cyclist squat;Cyclist squat s jednoručkami
+2684;Triceps push up;Triceps kliky
+2685;Cross-Body Stretch;Protažení křížem přes tělo
+2686;Wrist Stretch;Protažení zápěstí
+2687;Quadriceps Stretch;Protažení kvadricepsu
+2689;V-Up;V-up
+2690;Active Hang;Aktivní vis
+2691;Pike Hold (Floor);Pike hold
+2692;Exhale and Body-position Swim Drill;Plavecký drill: výdech a poloha těla
+2693;Shoulder Flexion Wall Stretch;Protažení flexe ramene u zdi
+2694;Feet-assisted Straight-bar Support;Support na hrazdě s oporou nohou
+2695;Controlled Brisk Swim;Svižné plavání (kontrolované)
+2696;Supported Deep Squat Hold;Držení hlubokého dřepu s oporou
+2699;Seated Hip Adduction (Custom);
+2700;Bench Press (Custom);
+2701;Biceps Curls With Dumbbell (Custom);
+2702;Butterfly (Custom);
+2703;Butterfly Reverse (Custom);
+2704;Crunches (Custom);
+2705;Crunches With Cable (Custom);
+2706;Dips (Custom);
+2707;Hanging Leg Raises (Custom);
+2708;Leg Curls (sitting) (Custom);
+2709;Leg Extension (Custom);
+2710;Romanian Deadlift (Custom);
+2711;Shoulder Press, on Machine (Custom);
+2712;Straight-arm Pull Down (bar Attachment) (Custom);
+2713;Wide-grip Pulldown (Custom);
+2714;Seated Dumbbell Side Lateral (Custom);
+2715;Pull-ups (Custom);
+2716;Triceps Pushdown (Custom);
+2717;Hack Squats (Custom);
+2718;Seated Hip Abduction (Custom);
+2719;Barbell Row (Underhand) (Custom);
+2720;Seated Row (Machine) (Custom);
+2721;Incline DB Y-Raise (Custom);
+2722;Single-Arm Lat Pulldown (Custom);
+2723;Machine Incline Chest Press (Custom);Incline chest press na stroji
+2724;Dumbbell Lateral Raise (Custom);Upažování s jednoručkami
+2725;Dumbbell Wrist Rising;Zdvihy zápěstí s jednoručkou
+2726;Isometric Wrist Rising Hold;Izometrické držení zdvihu zápěstí
+2727;Kettlebell Wrist Turnover;Otáčení zápěstí s kettlebellem
+2728;Isometric Dumbbell Pronation Hold;Izometrické držení pronace s jednoručkou
+2729;Isometric Wrist Curl Hold;Izometrické držení zápěstního curlu
+2730;Slow Eccentric Pull-Up Negative;Pomalé negativní shyby
+2731;Pull-Up Top Position Hold;Držení horní polohy shybu
+2732;Towel Grip Dead Hang;Vis na ručníku
+2733;Cable Cupping;Cable cupping
+2734;Cable Back Pressure;Cable back pressure
+2735;Cable Side Pressure;Cable side pressure
+2736;Cable Wrist Pronation;Pronace zápěstí na kladce
+2737;Cable Wrist Supination;Supinace zápěstí na kladce
+2738;Hammer Levering;Hammer levering
+2739;Dumbbell Ulnar Deviation;Ulnární dukce s jednoručkou
+2740;Wrist Roller;Wrist roller
+2741;Hand Gripper Squeeze;Stisk hand gripperu
+2742;Band Finger Extensions;Extenze prstů s odporovou gumou
+2743;Hub Lift;Hub lift
+2744;Fat Grip Dumbbell Hold;Fat grip hold s jednoručkou
+2745;Rice Bucket Training;Rice bucket trénink
+2746;Towel Pull-Up;Shyby na ručníku
+2747;Rope Climb;Šplh po laně
+2748;Jumping Pull-Up;Shyby ze skoku
+2749;Leg Press (Custom);
+2750;Bulgarian Split Squat (Custom);Bulharský dřep
+2751;Hip Thrust (Custom);
+2752;Dead Bug (Custom);
+2753;Bird Dog (Custom);
+2754;Side Plank (Custom);
+2755;Seated Dumbbell Biceps Curl (Custom);
+2756;Hanging Leg Raise with Hip Lift on Rings (Custom);Zvedání nohou ve visu na kruzích s nadzvednutím pánve
+2757;Quadratus Lumborum Stretch (Custom);Protažení quadratus lumborum
+2758;Standing Leg Lift with External Rotation (Custom);Zvedání nohy ve stoje s vnější rotací
+2759;Prone Leg Kickback (Custom);Kickback vleže na břiše
+2760;Dead Bug Breathing (Custom);Dead bug s dýcháním
+2761;Straight Leg Hamstring Stretch;Protažení hamstringů s nataženou nohou
+2762;Bent Over Row;Přítahy v předklonu
+2763;TRX/Rings Chest Fly;Rozpažování na TRX/kruzích
+2764;TRX/Rings Push-Up;Kliky na TRX/kruzích
+2765;TRX/Rings Y Raise;Y-raise na TRX/kruzích
+2766;TRX/Rings Face Pull;Face pull na TRX/kruzích
+2767;TRX/Rings Dip;Dipy na TRX/kruzích
+2768;Pogo jumps;Pogo jumps
+2769;Countermovement Jump (CMJ);Výskok s protipohybem (CMJ)
+2770;Approach Jump;Výskok s rozběhem
+2771;Standing Broad Jump;Skok daleký z místa
+2772;Lateral Bound to Stick;Boční skok do stability
+2773;Single-Arm Backpack Row;Jednoruční veslování s batohem
