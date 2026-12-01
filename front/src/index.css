@@ -66,10 +66,9 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .metric-card small { color: #a39fa7; font: 500 11px "DM Sans", sans-serif; }
 .trend, .delta { margin-left: auto; align-self: flex-start; color: #33855c; background: #e5f5ec; border-radius: 6px; padding: 4px 7px; font-size: 10px; font-weight: 700; }
 .mini-bars { margin-left: auto; height: 38px; display: flex; align-items: end; gap: 4px; }
-.mini-bars i { width: 5px; height: 70%; background: #d9cbfb; border-radius: 4px; }
-.mini-bars i:nth-child(2) { height: 88%; background: #9163f0; }
-.mini-bars i:nth-child(3) { height: 48%; }
-.mini-bars i:nth-child(4) { height: 25%; }
+.mini-bars i { width: 5px; height: 70%; background: #e3daf9; border-radius: 4px; }
+.mini-bars i.done { height: 100%; background: #8c5cf6; }
+.workout-note { margin: 0 0 12px; color: #918d96; font-size: 11px; }
 
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(360px, .8fr); gap: 14px; align-items: start; }
 .panel { background: white; border: 1px solid #ebe8ec; border-radius: 15px; padding: 24px; box-shadow: 0 4px 18px #27202d08; }
@@ -164,6 +163,7 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .day-tile { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #7350c6; background: #eee7fc; font-size: 10px; font-weight: 800; }
 .today .day-tile { background: #8c5cf6; color: white; }
 .state-pill { border-radius: 20px; padding: 4px 7px; background: #f0edf2; color: #817c85; font-size: 8px; font-weight: 700; }
+.state-pill svg { margin-right: 3px; vertical-align: -2px; }
 .complete .state-pill { background: #e5f4eb; color: #367c58; }
 .today .state-pill { background: #ede5ff; color: #7048c7; }
 .workout-day-card h3 { margin-top: 17px; font-size: 14px; }
@@ -199,6 +199,27 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .detail-exercise-main strong { font-size: 13px; }
 .detail-exercise-main > span { margin-top: 3px; color: #7650c6; font-size: 9px; font-weight: 700; }
 .detail-exercise-main p { max-width: 690px; margin: 8px 0 0; color: #88838c; font-size: 10px; line-height: 1.55; }
+.row-action { padding: 0; border: 0; background: none; color: #7650c6; font-family: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.row-action:hover:not(:disabled) { text-decoration: underline; }
+.row-action:disabled { opacity: .35; cursor: default; }
+.row-action.danger { color: #d64535; }
+.exercise-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 9px; }
+.howto-text { white-space: pre-line; }
+.workout-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.outline-small.danger { color: #d64535; border-color: #f0cdc8; }
+.accent-button.danger-solid { background: #d64535; }
+.plan-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.plan-error { margin: 0 0 14px; color: #d64535; font-size: 11px; }
+.plan-empty { margin-bottom: 14px; }
+.pick-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; padding: 12px 16px; border-radius: 11px; background: #f2ecff; color: #5b3fa6; font-size: 11px; font-weight: 600; }
+.library-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.library-card .library-card-actions .card-link { position: static; margin-top: 0; }
+.pick-add { min-height: 30px; padding: 0 10px; }
+.exercise-detail .pick-add { margin-top: 12px; }
+.modal-error { margin: 14px 0 0; color: #d64535; font-size: 11px; }
+.modal-segmented { margin: 14px 0 4px; }
+.modal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 11px; margin-top: 14px; }
+.workout-modal.wide { width: min(660px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
 .rest-pill { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 7px; background: #f5f2f6; color: #7e7882; font-size: 9px; white-space: nowrap; }
 .empty-workout { min-height: 250px; display: grid; place-items: center; align-content: center; text-align: center; }
 .empty-workout h3 { margin-top: 12px; font-size: 14px; }

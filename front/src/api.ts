@@ -85,6 +85,110 @@ export type ExerciseSearch = {
   size?: number;
 };
 
+export type Goal = "MUSCLE_GAIN" | "WEIGHT_LOSS" | "MAINTENANCE" | "FITNESS";
+
+export type ExperienceLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+
+/** Training settings of the profile. goal, level, workoutsPerWeek and workoutMinutes are null until first saved. */
+export type ProfileGoals = {
+  goal: Goal | null;
+  level: ExperienceLevel | null;
+  workoutsPerWeek: number | null;
+  targetWeightKg: number | null;
+  workoutMinutes: number | null;
+  /** Ids of wger equipment (exercises module). */
+  equipmentIds: number[];
+  /** Gym with machines, which wger equipment cannot express. */
+  gymAccess: boolean;
+};
+
+export type ExerciseRole = "MAIN" | "ACCESSORY" | "TIMED" | "CARDIO";
+
+export type PlanSource = "GENERATED" | "MANUAL";
+
+/** REPS = sets x reps, TIMED = sets x seconds, CARDIO = one block of minutes. */
+export type ExerciseKind = "REPS" | "TIMED" | "CARDIO";
+
+export type Direction = "UP" | "DOWN";
+
+/** id identifies the item in its workout. Reps are null for TIMED and CARDIO. durationSeconds is per set (TIMED) or the whole block (CARDIO). */
+export type PlanExercise = {
+  id: number;
+  exerciseId: number;
+  name: string;
+  muscles: string[];
+  role: ExerciseRole;
+  sets: number;
+  repsMin: number | null;
+  repsMax: number | null;
+  restSeconds: number;
+  durationSeconds: number | null;
+};
+
+/** weekday is ISO (1 = Monday), one workout per day. type and focus are null unless set by the plan or user. locked = an exercise of it is ticked off this week, so it can't be changed until the ticks are taken back or the week ends. */
+export type PlanDay = {
+  id: number;
+  index: number;
+  weekday: number;
+  type: string | null;
+  title: string;
+  focus: string | null;
+  estimatedMinutes: number;
+  locked: boolean;
+  exercises: PlanExercise[];
+};
+
+/** The user's current plan. Workouts come sorted by weekday. level, goal, daysPerWeek, workoutMinutes and setup are the settings a generated plan was made from, null on manual plans. */
+export type TrainingPlan = {
+  id: number;
+  source: PlanSource;
+  createdAt: string;
+  level: ExperienceLevel | null;
+  goal: Goal | null;
+  daysPerWeek: number | null;
+  workoutMinutes: number | null;
+  setup: string | null;
+  setupTitle: string | null;
+  days: PlanDay[];
+};
+
+/** Settings a plan is generated from, same meaning as the goals of the profile. */
+export type PlanSettings = {
+  goal: Goal;
+  level: ExperienceLevel;
+  workoutsPerWeek: number;
+  workoutMinutes: number;
+  equipmentIds: number[];
+  gymAccess: boolean;
+};
+
+/** empty = manual plan without workouts. Otherwise settings (or the profile when null) are used. The new plan replaces the current one. */
+export type CreatePlanRequest = {
+  empty: boolean;
+  settings: PlanSettings | null;
+};
+
+export type WorkoutRequest = {
+  name: string;
+  weekday: number;
+  focus: string | null;
+};
+
+/** Required fields depend on the exercise: reps, or durationSeconds (and sets unless cardio). */
+export type Prescription = {
+  sets: number | null;
+  repsMin: number | null;
+  repsMax: number | null;
+  restSeconds: number | null;
+  durationSeconds: number | null;
+};
+
+export type AddExerciseRequest = {
+  exerciseId: number;
+  kind: ExerciseKind;
+  prescription: Prescription;
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -193,6 +297,104 @@ export function getExerciseFilters(token: string): Promise<ExerciseFilters> {
 
 export function getExercise(token: string, id: number): Promise<ExerciseDetail> {
   return request(`/api/exercises/${id}`, token);
+}
+
+export function getGoals(token: string): Promise<ProfileGoals> {
+  return request<{ goals: ProfileGoals }>("/api/profile", token).then((profile) => profile.goals);
+}
+
+export function saveGoals(token: string, goals: ProfileGoals): Promise<ProfileGoals> {
+  return request<{ goals: ProfileGoals }>("/api/profile/goals", token, {
+    method: "PUT",
+    body: JSON.stringify(goals),
+  }).then((profile) => profile.goals);
+}
+
+const planPath = "/api/training/plan";
+
+function json(method: string, body: unknown): RequestInit {
+  return { method, body: JSON.stringify(body) };
+}
+
+/** The current plan, or null when the user has none. */
+export async function getPlan(token: string): Promise<TrainingPlan | null> {
+  try {
+    return await request<TrainingPlan>(planPath, token);
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 404) return null;
+    throw cause;
+  }
+}
+
+/** The new plan replaces the current one, which stays stored but is no longer shown. */
+export function createPlan(token: string, body: CreatePlanRequest): Promise<TrainingPlan> {
+  return request(planPath, token, json("POST", body));
+}
+
+export function deletePlan(token: string): Promise<void> {
+  return request(planPath, token, { method: "DELETE" });
+}
+
+export function addWorkout(token: string, body: WorkoutRequest): Promise<TrainingPlan> {
+  return request(`${planPath}/days`, token, json("POST", body));
+}
+
+export function updateWorkout(token: string, dayId: number, body: WorkoutRequest): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}`, token, json("PUT", body));
+}
+
+export function deleteWorkout(token: string, dayId: number): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}`, token, { method: "DELETE" });
+}
+
+export function addPlanExercise(token: string, dayId: number, body: AddExerciseRequest): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises`, token, json("POST", body));
+}
+
+export function updatePlanExercise(
+  token: string,
+  dayId: number,
+  itemId: number,
+  prescription: Prescription,
+): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises/${itemId}`, token, json("PUT", { prescription }));
+}
+
+export function deletePlanExercise(token: string, dayId: number, itemId: number): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises/${itemId}`, token, { method: "DELETE" });
+}
+
+/** Swaps the exercise with its neighbour; at either end nothing changes. */
+export function movePlanExercise(
+  token: string,
+  dayId: number,
+  itemId: number,
+  direction: Direction,
+): Promise<TrainingPlan> {
+  return request(`${planPath}/days/${dayId}/exercises/${itemId}/move`, token, json("POST", { direction }));
+}
+
+/** Exercises ticked off on date (ids of plan exercises) and the week of that date: planned workouts and fully ticked ones. */
+export type DayProgress = {
+  date: string;
+  doneItemIds: number[];
+  weekPlanned: number;
+  weekCompleted: number;
+};
+
+const progressPath = "/api/training/progress";
+
+export function getProgress(token: string, date: string): Promise<DayProgress> {
+  return request(`${progressPath}?${new URLSearchParams({ date }).toString()}`, token);
+}
+
+/** Ticks or unticks a plan exercise on a day (its own weekday, not a future one). */
+export function markExerciseDone(token: string, itemId: number, date: string, done: boolean): Promise<DayProgress> {
+  return request(
+    `${progressPath}/${itemId}?${new URLSearchParams({ date }).toString()}`,
+    token,
+    json("PUT", { done }),
+  );
 }
 
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {

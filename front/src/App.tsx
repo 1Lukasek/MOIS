@@ -7,7 +7,9 @@ import {
   getExercise,
   getExerciseFilters,
   getFood,
+  getGoals,
   getMeals,
+  saveGoals,
   searchExercises,
   searchFoods,
   type AuthSession,
@@ -19,133 +21,13 @@ import {
   type MealEntry,
   type MealType,
   type PageResponse,
+  type PlanExercise,
+  type TrainingPlan,
 } from "./api";
-
-type IconName =
-  | "activity"
-  | "arrow"
-  | "bot"
-  | "calendar"
-  | "chart"
-  | "check"
-  | "chevron"
-  | "clock"
-  | "dumbbell"
-  | "food"
-  | "home"
-  | "plus"
-  | "search"
-  | "settings"
-  | "sparkles"
-  | "user";
-
-function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
-  const paths: Record<IconName, React.ReactNode> = {
-    activity: <path d="M3 12h4l2-7 4 14 2-7h6" />,
-    arrow: <path d="m9 18 6-6-6-6" />,
-    bot: (
-      <>
-        <rect x="4" y="6" width="16" height="13" rx="4" />
-        <path d="M12 2v4M8.5 11h.01M15.5 11h.01M9 15h6" />
-      </>
-    ),
-    calendar: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="3" />
-        <path d="M16 3v4M8 3v4M3 10h18" />
-      </>
-    ),
-    chart: (
-      <>
-        <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" />
-      </>
-    ),
-    check: <path d="m5 12 4 4L19 6" />,
-    chevron: <path d="m6 9 6 6 6-6" />,
-    clock: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-    dumbbell: (
-      <>
-        <path d="M6.5 6.5v11M3.5 8.5v7M17.5 6.5v11M20.5 8.5v7M6.5 12h11" />
-      </>
-    ),
-    food: (
-      <>
-        <path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M16 3v18M16 3c3 1 4 4 4 7h-4" />
-      </>
-    ),
-    home: (
-      <>
-        <path d="m3 11 9-8 9 8" />
-        <path d="M5 10v10h14V10M9 20v-6h6v6" />
-      </>
-    ),
-    plus: <path d="M12 5v14M5 12h14" />,
-    search: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-4-4" />
-      </>
-    ),
-    settings: (
-      <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.4 4a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.15.38.37.72.66 1 .3.27.69.42 1.1.4H21v4h-.1a1.7 1.7 0 0 0-1.5.6Z" />
-      </>
-    ),
-    sparkles: (
-      <>
-        <path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2L12 3ZM5 14l.8 2.2L8 17l-2.2.8L5 20l-.8-2.2L2 17l2.2-.8L5 14ZM19 13l.6 1.4L21 15l-1.4.6L19 17l-.6-1.4L17 15l1.4-.6L19 13Z" />
-      </>
-    ),
-    user: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21a8 8 0 0 1 16 0" />
-      </>
-    ),
-  };
-
-  return (
-    <svg
-      aria-hidden="true"
-      fill="none"
-      height={size}
-      viewBox="0 0 24 24"
-      width={size}
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.8"
-    >
-      {paths[name]}
-    </svg>
-  );
-}
-
-function Button({
-  children,
-  className = "",
-  onClick,
-  type = "button",
-  disabled = false,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  onClick?: () => void;
-  type?: "button" | "submit";
-  disabled?: boolean;
-}) {
-  return (
-    <button className={className} disabled={disabled} onClick={onClick} type={type}>
-      {children}
-    </button>
-  );
-}
+import { Button, Icon, type IconName } from "./ui";
+import { GoalsFields, defaultGoals, goalLabels, levelLabels, toDraft, toGoals, type GoalsDraft } from "./goals";
+import { ConfirmModal, ExerciseModal, NewPlanModal, WorkoutModal } from "./PlanModals";
+import { useDayProgress, useTrainingPlan } from "./plans";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
   if (!items.length) return empty ? <p>{empty}</p> : null;
@@ -183,6 +65,9 @@ function currentWeek() {
 
 const week = currentWeek();
 const today = localDateString(new Date());
+const todayWeekday = ((new Date().getDay() + 6) % 7) + 1;
+const lockedPlanNote = "Tento týden máš odškrtnuté cviky: tréninky s odškrtnutím jsou zamčené a plán nejde nahradit ani smazat. Odemkneš je odebráním odškrtnutí na přehledu, jinak se odemknou v pondělí.";
+const lockedWorkoutNote = "Trénink má tento týden odškrtnuté cviky, proto je zamčený. Odškrtnutí odebereš na přehledu, jinak se trénink odemkne v pondělí.";
 const mealTypeLabels: Record<MealType, string> = {
   BREAKFAST: "Snídaně",
   SNACK: "Svačina",
@@ -190,94 +75,102 @@ const mealTypeLabels: Record<MealType, string> = {
   DINNER: "Večeře",
 };
 
-const exercises = [
-  { name: "Bench press", sets: "4 série", reps: "8 opakování", weight: "80 kg" },
-  { name: "Incline DB press", sets: "3 série", reps: "10 opakování", weight: "24 kg" },
-  { name: "Cable fly", sets: "3 série", reps: "12 opakování", weight: "18 kg" },
-  { name: "Triceps pushdown", sets: "3 série", reps: "12 opakování", weight: "25 kg" },
-];
-
 type WorkoutExercise = {
-  name: string;
+  item: PlanExercise;
   prescription: string;
   rest: string;
-  description: string;
 };
 
 type Workout = {
+  id: number;
+  weekday: number;
+  minutes: number;
+  sets: number;
+  locked: boolean;
   day: string;
   title: string;
   meta: string;
   state: string;
   tone: string;
   focus: string;
+  ownFocus: string;
   exercises: WorkoutExercise[];
 };
 
-const workoutPlan: Workout[] = [
-  {
-    day: "PO",
-    title: "Hrudník & triceps",
-    meta: "4 cviky · 55 min",
-    state: "Dokončeno",
-    tone: "complete",
-    focus: "Síla hrudníku a objem tricepsů",
-    exercises: [
-      { name: "Bench press", prescription: "4 série · 8 opakování · 80 kg", rest: "120 s", description: "Lopatky drž stažené, chodidla pevně na zemi a činku spouštěj kontrolovaně ke spodní části hrudníku." },
-      { name: "Incline DB press", prescription: "3 série · 10 opakování · 24 kg", rest: "90 s", description: "Lavici nastav přibližně na 30°. Lokty veď mírně pod úrovní ramen a nahoře činky nesrážej." },
-      { name: "Cable fly", prescription: "3 série · 12 opakování · 18 kg", rest: "60 s", description: "Udržuj lehce pokrčené lokty a soustřeď se na plynulé sevření hrudníku bez švihu." },
-      { name: "Triceps pushdown", prescription: "3 série · 12 opakování · 25 kg", rest: "60 s", description: "Lokty nech u těla, ramena drž dole a v dolní pozici triceps na okamžik zatni." },
-    ],
-  },
-  {
-    day: "ST",
-    title: "Záda & biceps",
-    meta: "5 cviků · 65 min",
-    state: "Dnes",
-    tone: "today",
-    focus: "Šířka zad, stabilita lopatek a biceps",
-    exercises: [
-      { name: "Shyby nadhmatem", prescription: "4 série · 6–8 opakování", rest: "120 s", description: "Začni pohyb stažením lopatek, hrudník směřuj k hrazdě a vyhni se houpání." },
-      { name: "Přítahy velké činky", prescription: "4 série · 8 opakování · 70 kg", rest: "120 s", description: "Drž neutrální páteř, pevný střed těla a činku přitahuj směrem k pasu." },
-      { name: "Stahování kladky", prescription: "3 série · 10 opakování · 55 kg", rest: "90 s", description: "Táhni lokty dolů k bokům a v dolní pozici krátce stáhni lopatky." },
-      { name: "Face pull", prescription: "3 série · 15 opakování · 20 kg", rest: "60 s", description: "Lano přitahuj k obličeji, lokty drž vysoko a soustřeď se na zadní část ramen." },
-      { name: "Bicepsový zdvih", prescription: "3 série · 10 opakování · 14 kg", rest: "60 s", description: "Lokty zafixuj u těla a činky zvedej bez pohybu ramen nebo trupu." },
-    ],
-  },
-  {
-    day: "PÁ",
-    title: "Nohy & core",
-    meta: "6 cviků · 70 min",
-    state: "Naplánováno",
-    tone: "",
-    focus: "Síla dolní části těla a stabilní střed",
-    exercises: [
-      { name: "Dřep s činkou", prescription: "4 série · 6 opakování · 95 kg", rest: "150 s", description: "Kolena veď ve směru špiček, drž zpevněný střed a klesej alespoň do paralelní pozice." },
-      { name: "Rumunský mrtvý tah", prescription: "4 série · 8 opakování · 85 kg", rest: "120 s", description: "Posouvej boky dozadu, činku drž blízko nohou a zachovej neutrální záda." },
-      { name: "Leg press", prescription: "3 série · 12 opakování · 160 kg", rest: "90 s", description: "Bedra nech opřená, chodidla na šířku ramen a kolena v horní pozici nezamykej." },
-      { name: "Zakopávání", prescription: "3 série · 12 opakování · 40 kg", rest: "60 s", description: "Pánev drž přitisknutou k lavici a pohyb prováděj pomalu v celém rozsahu." },
-      { name: "Výpony lýtek", prescription: "4 série · 15 opakování · 60 kg", rest: "60 s", description: "V dolní pozici protáhni lýtka a nahoře na sekundu zastav bez odrážení." },
-      { name: "Plank", prescription: "3 série · 45 sekund", rest: "45 s", description: "Zpevni břicho a hýždě, pánev drž v neutrální pozici a pravidelně dýchej." },
-    ],
-  },
-  {
-    day: "NE",
-    title: "Ramena & ruce",
-    meta: "5 cviků · 60 min",
-    state: "Naplánováno",
-    tone: "",
-    focus: "Komplexní rozvoj ramen a paží",
-    exercises: [
-      { name: "Tlaky nad hlavu", prescription: "4 série · 8 opakování · 45 kg", rest: "120 s", description: "Zpevni střed těla, činku veď svisle vzhůru a v horní pozici ji dostaň nad ramena." },
-      { name: "Upažování", prescription: "4 série · 12 opakování · 9 kg", rest: "60 s", description: "Paže zvedej lehce před tělem do úrovně ramen a nepomáhej si švihem." },
-      { name: "Obrácený peck deck", prescription: "3 série · 15 opakování · 35 kg", rest: "60 s", description: "Hrudník drž opřený a pohyb veď zadní částí ramen bez přehnaného stažení zad." },
-      { name: "Kladivové zdvihy", prescription: "3 série · 10 opakování · 16 kg", rest: "60 s", description: "Dlaně směřují k sobě, lokty zůstávají u těla a zápěstí drž rovně." },
-      { name: "Triceps nad hlavou", prescription: "3 série · 12 opakování · 22 kg", rest: "60 s", description: "Lokty směřuj dopředu, paže drž u hlavy a propínej je bez pohybu ramen." },
-    ],
-  },
-];
+type PlanDialog =
+  | { kind: "new-plan" }
+  | { kind: "delete-plan" }
+  | { kind: "workout"; workout: Workout | null }
+  | { kind: "delete-workout"; workout: Workout }
+  | { kind: "add-exercise"; exercise: ExerciseSummary }
+  | { kind: "edit-exercise"; workout: Workout; exercise: WorkoutExercise }
+  | { kind: "untick"; item: PlanExercise };
 
+/** Czech plural: 1 cvik, 2-4 cviky, 5 and more cviků. */
+function plural(count: number, one: string, few: string, many: string): string {
+  if (count === 1) return one;
+  return count >= 2 && count <= 4 ? few : many;
+}
+
+function formatPrescription(exercise: PlanExercise): string {
+  if (exercise.role === "CARDIO") return `${Math.round((exercise.durationSeconds ?? 0) / 60)} min`;
+  const sets = `${exercise.sets} ${plural(exercise.sets, "série", "série", "sérií")}`;
+  if (exercise.role === "TIMED") return `${sets} · ${exercise.durationSeconds} s`;
+  const reps = exercise.repsMin === exercise.repsMax ? exercise.repsMin : `${exercise.repsMin}–${exercise.repsMax}`;
+  return `${sets} · ${reps} opakování`;
+}
+
+/** Workouts of the plan by weekday, several can share one day; within a day in the order they were added. */
+function toWorkouts(plan: TrainingPlan): Workout[] {
+  return [...plan.days].sort((a, b) => a.weekday - b.weekday || a.index - b.index).map((day) => {
+    const date = week[day.weekday - 1];
+    const isToday = date.isoDate === today;
+    const muscles = [...new Set(day.exercises.flatMap((exercise) => exercise.muscles))].slice(0, 4);
+    return {
+      id: day.id,
+      weekday: day.weekday,
+      day: date.day,
+      title: day.title,
+      minutes: day.estimatedMinutes,
+      sets: day.exercises.reduce((total, exercise) => total + (exercise.role === "CARDIO" ? 0 : exercise.sets), 0),
+      locked: day.locked,
+      meta: `${day.exercises.length} ${plural(day.exercises.length, "cvik", "cviky", "cviků")} · ${day.estimatedMinutes} min`,
+      state: isToday ? "Dnes" : "Naplánováno",
+      tone: isToday ? "today" : "",
+      focus: day.focus ?? (muscles.length ? muscles.join(" · ") : "Zatím bez cviků"),
+      ownFocus: day.focus ?? "",
+      exercises: day.exercises.map((exercise) => ({
+        item: exercise,
+        prescription: formatPrescription(exercise),
+        rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`,
+      })),
+    };
+  });
+}
+
+/** First weekday without a workout, starting with today. */
+function firstFreeWeekday(taken: number[]): number {
+  for (let offset = 0; offset < 7; offset++) {
+    const weekday = ((todayWeekday - 1 + offset) % 7) + 1;
+    if (!taken.includes(weekday)) return weekday;
+  }
+  return todayWeekday;
+}
+
+function planSummary(plan: TrainingPlan | null): string {
+  if (!plan) return "Vygeneruj si plán podle svého nastavení, nebo si sestav vlastní.";
+  const parts: string[] = [];
+  if (plan.source === "MANUAL") parts.push("Vlastní plán");
+  if (plan.daysPerWeek) parts.push(`${plan.daysPerWeek} ${plural(plan.daysPerWeek, "trénink", "tréninky", "tréninků")} týdně`);
+  if (plan.level) parts.push(levelLabels[plan.level]);
+  if (plan.workoutMinutes) parts.push(`${plan.workoutMinutes} min`);
+  if (plan.goal) parts.push(goalLabels[plan.goal]);
+  if (plan.setupTitle) parts.push(plan.setupTitle);
+  if (plan.source === "MANUAL") parts.push(`${plan.days.length} ${plural(plan.days.length, "trénink", "tréninky", "tréninků")}`);
+  return parts.join(" · ");
+}
 const libraryPageSize = 20;
+const howToFailed = "Popis cviku se nepodařilo načíst.";
 
 type Page = "dashboard" | "workouts" | "meals" | "stats" | "ai" | "settings";
 
@@ -285,12 +178,12 @@ const pageCopy: Record<Page, { eyebrow: string; title: string; subtitle: string 
   dashboard: {
     eyebrow: "STŘEDA, 16. ŘÍJNA",
     title: "Dobré ráno, Jane",
-    subtitle: "Dnes tě čeká silový trénink. Jdeš skvěle.",
+    subtitle: "",
   },
   workouts: {
     eyebrow: "TRÉNINKOVÝ PLÁN",
     title: "Tvoje tréninky",
-    subtitle: "Silový plán na 4 dny týdně · hypertrofie",
+    subtitle: "Plán, historie a knihovna cviků.",
   },
   meals: {
     eyebrow: "JÍDELNÍČEK",
@@ -451,79 +344,66 @@ function Statistics() {
   );
 }
 
-const defaultGoals = {
-  goal: "Nabírání svalů", level: "intermediate", days: "4", weight: "87", duration: "60",
-  equipment: ["Plně vybavená posilovna", "Jednoručky", "Velká činka", "Kladky"],
-};
-
-function readGoals(): typeof defaultGoals {
-  try {
-    const value = JSON.parse(localStorage.getItem("fitplanner-goals") ?? "null");
-    if (value && typeof value.goal === "string" && typeof value.level === "string" &&
-        typeof value.days === "string" && typeof value.weight === "string" &&
-        typeof value.duration === "string" && Array.isArray(value.equipment) &&
-        value.equipment.every((item: unknown) => typeof item === "string")) return value;
-  } catch { /* Storage may be unavailable. */ }
-  return defaultGoals;
-}
-
-function GoalsSettings() {
-  const [draft, setDraft] = useState(readGoals);
+function GoalsSettings({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
+  const [draft, setDraft] = useState<GoalsDraft | null>(null);
   const [message, setMessage] = useState("");
-  const update = (key: keyof typeof defaultGoals, value: string | string[]) => {
-    const next = { ...draft, [key]: value };
-    setDraft(next);
-    try {
-      localStorage.setItem("fitplanner-goals", JSON.stringify(next));
-      setMessage("Změna byla automaticky uložena v tomto prohlížeči.");
-    } catch {
-      setMessage("Uložení není dostupné. Změna platí jen do opuštění této sekce.");
-    }
-  };
+  const [saving, setSaving] = useState(false);
+  const [changes, setChanges] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    getGoals(token)
+      .then((goals) => {
+        if (cancelled) return;
+        const loaded = toDraft(goals);
+        setDraft(loaded);
+        if (loaded === defaultGoals) setMessage("Cíle zatím nejsou uloženy, uloží se po první změně.");
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        setMessage(cause instanceof Error ? cause.message : "Cíle se nepodařilo načíst.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  // Changes are saved a moment after the last one.
+  useEffect(() => {
+    if (!changes || !draft) return;
+    const timer = window.setTimeout(() => {
+      setSaving(true);
+      saveGoals(token, toGoals(draft))
+        .then(() => setMessage("Změny byly uloženy do tvého účtu."))
+        .catch((cause: unknown) => {
+          if (cause instanceof ApiError && cause.status === 401) {
+            onUnauthorized();
+            return;
+          }
+          setMessage(cause instanceof Error ? cause.message : "Cíle se nepodařilo uložit.");
+        })
+        .finally(() => setSaving(false));
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [changes]);
+
+  if (!draft) {
+    return <section className="panel settings-panel"><p role="status" className="text-sm">{message || "Načítám cíle…"}</p></section>;
+  }
+
   return (
-    <form className="panel settings-panel [&_label]:text-sm [&_legend]:text-sm! [&_strong]:text-sm! [&_small]:text-sm! [&_select]:min-h-11 [&_select]:text-sm! [&_input]:min-h-11 [&_input]:text-sm!"
-      onSubmit={(event) => event.preventDefault()}>
+    <form className="panel settings-panel" onSubmit={(event) => event.preventDefault()}>
       <div className="settings-heading"><h2>Cíle a tréninkový plán</h2><p className="text-sm!">Nastav si hlavní cíl, zkušenosti a časové možnosti.</p></div>
-      <fieldset className="choice-section">
-        <legend>Hlavní cíl</legend>
-        <div className="choice-grid">
-          {[
-            ["Nabírání svalů", "Budování svalové hmoty a síly"],
-            ["Redukce hmotnosti", "Snížení tuku a udržení svalů"],
-            ["Udržení hmotnosti", "Stabilní váha a zdravý pohyb"],
-            ["Zlepšení kondice", "Výdrž, energie a zdraví"],
-          ].map(([name, description]) => (
-            <label className={`choice-card relative focus-within:ring-2 focus-within:ring-violet-500 ${draft.goal === name ? "selected" : ""}`} key={name}>
-              <input checked={draft.goal === name} onChange={() => update("goal", name)} name="goal" type="radio" value={name} />
-              <span className="choice-check">{draft.goal === name && <Icon name="check" size={13} />}</span>
-              <span><strong>{name}</strong><small>{description}</small></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="form-grid settings-form-gap">
-        <label><span className="text-sm!">Tréninková úroveň</span><select value={draft.level} onChange={(event) => update("level", event.target.value)}><option value="beginner">Začátečník</option><option value="intermediate">Středně pokročilý</option><option value="advanced">Pokročilý</option></select></label>
-        <label><span className="text-sm!">Počet tréninků týdně</span><select value={draft.days} onChange={(event) => update("days", event.target.value)}>{[2, 3, 4, 5, 6].map((days) => <option key={days}>{days}</option>)}</select></label>
-        <label><span className="text-sm!">Cílová hmotnost (kg)</span><input type="number" min="30" max="300" step="0.1" required value={draft.weight} onChange={(event) => update("weight", event.target.value)} /></label>
-        <label><span className="text-sm!">Délka tréninku</span><select value={draft.duration} onChange={(event) => update("duration", event.target.value)}>{[45, 60, 75, 90].map((duration) => <option value={duration} key={duration}>{duration} minut</option>)}</select></label>
-      </div>
-      <fieldset className="choice-section equipment">
-        <legend>Dostupné vybavení</legend>
-        <div className="chip-options">
-          {["Plně vybavená posilovna", "Jednoručky", "Velká činka", "Kladky", "Vlastní váha"].map((item) => (
-            <label key={item} className="relative rounded-full focus-within:ring-2 focus-within:ring-violet-500">
-              <input type="checkbox" checked={draft.equipment.includes(item)} onChange={() => update("equipment", draft.equipment.includes(item) ? draft.equipment.filter((value) => value !== item) : [...draft.equipment, item])} />
-              <span className="min-h-11! text-sm!"><Icon name="check" size={14} />{item}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <p className="mt-5 text-sm text-slate-600">Změny se ukládají automaticky pouze v tomto prohlížeči. Existující tréninky se automaticky nepřepisují.</p>
-      <p role="status" className="mt-3 text-sm">{message}</p>
+      <GoalsFields draft={draft} onChange={(patch) => { setDraft({ ...draft, ...patch }); setChanges((count) => count + 1); setMessage(""); }} />
+      <p className="mt-5 text-sm text-slate-600">Změny se ukládají automaticky do tvého účtu. Existující plány se nepřepisují, nový plán vytvoříš na stránce Tréninky.</p>
+      <p role="status" className="mt-3 text-sm">{saving ? "Ukládám…" : message}</p>
     </form>
   );
 }
-
 function AutoSettingsPanel({ section, children }: { section: string; children: React.ReactNode }) {
   const panel = useRef<HTMLElement>(null);
   const [message, setMessage] = useState("");
@@ -567,14 +447,15 @@ const darkThemeClasses = [
   "[&_:is(.plan-overview,.workout-detail-hero)]:bg-none!",
   "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.settings-actions,.quiet-hours)]:bg-[#2b2534]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
-  "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,kbd)]:bg-[#342b42]!",
+  "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
   "[&_:is(.donut,.calorie-ring)]:after:bg-[#211d28]!",
   "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span)]:text-slate-100!",
   "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.chart-y,.chart-labels,.legend,.bar-chart_span,.text-slate-600,.text-slate-700)]:text-slate-300!",
-  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.library-card_div>span,.library-tag)]:text-violet-300!",
+  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action,.pick-banner,.library-card_div>span,.library-tag)]:text-violet-300!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:text-violet-200!",
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
+  "[&_:is(.outline-small.danger,.row-action.danger,.plan-error,.modal-error)]:text-red-300!",
   "[&_.line-chart]:bg-[repeating-linear-gradient(to_bottom,#433c4e_0_1px,transparent_1px_63px)]!",
 ].join(" ");
 
@@ -626,17 +507,42 @@ function App() {
   const [activePage, setActivePage] = useState<Page>("dashboard");
   const [settingsTab, setSettingsTab] = useState("profile");
   const [selectedDay, setSelectedDay] = useState(today);
-  const [completed, setCompleted] = useState<number[]>([0]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aiText, setAiText] = useState("");
   const [aiReply, setAiReply] = useState("");
   const [workoutTab, setWorkoutTab] = useState<"plan" | "history" | "library">("plan");
-  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
-  const [workouts, setWorkouts] = useState<Workout[]>(workoutPlan);
-  const [newWorkoutOpen, setNewWorkoutOpen] = useState(false);
-  const [newWorkoutName, setNewWorkoutName] = useState("");
-  const [newWorkoutDay, setNewWorkoutDay] = useState("SO");
-  const [newWorkoutFocus, setNewWorkoutFocus] = useState("");
+  const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<PlanDialog | null>(null);
+  const [pickTarget, setPickTarget] = useState<{ dayId: number; title: string } | null>(null);
+  const [pickNotice, setPickNotice] = useState("");
+  const [howTo, setHowTo] = useState<Record<number, string>>({});
+  const [openHowTo, setOpenHowTo] = useState<number | null>(null);
+  const training = useTrainingPlan(authSession?.token ?? null, activePage === "workouts" || activePage === "dashboard", signOut);
+  const plan = training.plan;
+  const workouts = useMemo(() => (plan ? toWorkouts(plan) : []), [plan]);
+  const selectedWorkout = workouts.find((item) => item.id === selectedWorkoutId) ?? null;
+  const setSelectedWorkout = (workout: Workout | null) => setSelectedWorkoutId(workout?.id ?? null);
+  const dayProgress = useDayProgress(authSession?.token ?? null, activePage === "dashboard", selectedDay, plan, signOut);
+  const dayWeekday = week.findIndex((item) => item.isoDate === selectedDay) + 1;
+  const dayWorkout = workouts.find((item) => item.weekday === dayWeekday) ?? null;
+  const todayWorkout = workouts.find((item) => item.weekday === todayWeekday) ?? null;
+  const nextWorkout = workouts.find((item) => item.weekday > dayWeekday) ?? workouts[0] ?? null;
+  const doneIds = new Set(dayProgress.progress?.doneItemIds ?? []);
+  const doneCount = dayWorkout ? dayWorkout.exercises.filter((exercise) => doneIds.has(exercise.item.id)).length : 0;
+  const weekPlanned = dayProgress.progress?.weekPlanned ?? 0;
+  const weekCompleted = dayProgress.progress?.weekCompleted ?? 0;
+  const freeWeekdays = 7 - new Set(workouts.map((item) => item.weekday)).size;
+  const planLocked = workouts.some((item) => item.locked);
+  const dashboardSubtitle = !training.loaded
+    ? ""
+    : !plan
+      ? "Zatím nemáš žádný tréninkový plán."
+      : todayWorkout
+        ? `Dnes tě čeká ${todayWorkout.title}.`
+        : "Dnes máš volno.";
+  useEffect(() => {
+    if (activePage === "workouts") void training.refresh();
+  }, [activePage]);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryCategory, setLibraryCategory] = useState<number | null>(null);
@@ -848,6 +754,10 @@ function App() {
     setAuthSession(null);
     setSelectedMeal(null);
     setMealEntries([]);
+    training.reset();
+    setSelectedWorkoutId(null);
+    setPickTarget(null);
+    setDialog(null);
   }
 
   function acceptSession(session: AuthSession) {
@@ -859,37 +769,143 @@ function App() {
     setAuthSession(session);
   }
 
-  function toggleExercise(index: number) {
-    setCompleted((current) =>
-      current.includes(index) ? current.filter((item) => item !== index) : [...current, index],
-    );
+  function openWorkout(workout: Workout) {
+    setActivePage("workouts");
+    setWorkoutTab("plan");
+    setSelectedWorkoutId(workout.id);
   }
 
+  function toggleHowTo(item: PlanExercise) {
+    if (openHowTo === item.id) {
+      setOpenHowTo(null);
+      return;
+    }
+    setOpenHowTo(item.id);
+    const cached = howTo[item.exerciseId];
+    if (!authSession || (cached !== undefined && cached !== howToFailed)) return;
+    getExercise(authSession.token, item.exerciseId)
+      .then((detail) => setHowTo((current) => ({ ...current, [item.exerciseId]: detail.description ?? "Popis cviku zatím není k dispozici." })))
+      .catch((cause: unknown) => {
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setHowTo((current) => ({ ...current, [item.exerciseId]: howToFailed }));
+      });
+  }
+
+  function openHistoryWorkout(title: string) {
+    const workout = workouts.find((item) => item.title === title);
+    if (workout) setSelectedWorkout(workout);
+  }
+
+  function startPicking(workout: Workout) {
+    setPickTarget({ dayId: workout.id, title: workout.title });
+    setPickNotice("");
+    setWorkoutTab("library");
+    setSelectedWorkout(null);
+    setSelectedExercise(null);
+  }
+
+  function finishPicking() {
+    if (pickTarget) {
+      setWorkoutTab("plan");
+      setSelectedWorkoutId(pickTarget.dayId);
+    }
+    setPickTarget(null);
+    setPickNotice("");
+  }
+
+  function closeDialog() {
+    setDialog(null);
+    training.dismiss();
+  }
+
+  function planDialog() {
+    if (!dialog || !authSession) return null;
+    const { busy, error } = training;
+    switch (dialog.kind) {
+      case "new-plan":
+        return <NewPlanModal token={authSession.token} replacing={plan !== null} busy={busy} error={error} onCancel={closeDialog}
+          onSubmit={async (request) => {
+            if (await training.create(request)) {
+              setSelectedWorkoutId(null);
+              setDialog(null);
+            }
+          }} />;
+      case "delete-plan":
+        return <ConfirmModal title="Smazat plán" message="Plán zmizí z přehledu i se všemi tréninky. Data zůstanou uložená, aby se nezkreslily statistiky."
+          confirmLabel="Smazat plán" busy={busy} error={error} onCancel={closeDialog}
+          onConfirm={async () => {
+            if (await training.remove()) {
+              setSelectedWorkoutId(null);
+              setDialog(null);
+            }
+          }} />;
+      case "workout": {
+        const editing = dialog.workout;
+        const taken = workouts.filter((item) => item.id !== editing?.id).map((item) => item.weekday);
+        return <WorkoutModal initial={editing ? { name: editing.title, weekday: editing.weekday, focus: editing.ownFocus } : null}
+          days={week.map((item) => item.day)} takenDays={taken} defaultWeekday={editing?.weekday ?? firstFreeWeekday(taken)} busy={busy} error={error} onCancel={closeDialog}
+          onSubmit={async (request) => {
+            if (editing) {
+              if (await training.updateWorkout(editing.id, request)) setDialog(null);
+              return;
+            }
+            const id = await training.addWorkout(request);
+            if (id !== null) {
+              setWorkoutTab("plan");
+              setPickTarget(null);
+              setSelectedWorkoutId(id);
+              setDialog(null);
+            }
+          }} />;
+      }
+      case "delete-workout": {
+        const target = dialog.workout;
+        return <ConfirmModal title="Smazat trénink" message={`Trénink „${target.title}“ zmizí z plánu. Data zůstanou uložená.`}
+          confirmLabel="Smazat trénink" busy={busy} error={error} onCancel={closeDialog}
+          onConfirm={async () => {
+            if (await training.removeWorkout(target.id)) {
+              setSelectedWorkoutId(null);
+              setDialog(null);
+            }
+          }} />;
+      }
+      case "add-exercise": {
+        const picked = dialog.exercise;
+        return <ExerciseModal exerciseName={picked.name} item={null} busy={busy} error={error} onCancel={closeDialog}
+          onSubmit={async (kind, prescription) => {
+            if (pickTarget && await training.addExercise(pickTarget.dayId, { exerciseId: picked.id, kind, prescription })) {
+              setPickNotice(`Přidáno: ${picked.name}.`);
+              setDialog(null);
+            }
+          }} />;
+      }
+      case "edit-exercise": {
+        const { workout, exercise } = dialog;
+        return <ExerciseModal exerciseName={exercise.item.name} item={exercise.item} busy={busy} error={error} onCancel={closeDialog}
+          onSubmit={async (_kind, prescription) => {
+            if (await training.updateExercise(workout.id, exercise.item.id, prescription)) setDialog(null);
+          }} />;
+      }
+      case "untick": {
+        const target = dialog.item;
+        return <ConfirmModal title="Odebrat odškrtnutí" message={`Cvik „${target.name}“ bude znovu neodškrtnutý. Když odebereš odškrtnutí všech cviků tréninku, odemkne se pro úpravy.`}
+          confirmLabel="Odebrat odškrtnutí" busy={false} error="" onCancel={closeDialog}
+          onConfirm={() => {
+            void dayProgress.toggle(target.id, false);
+            setDialog(null);
+          }} />;
+      }
+    }
+  }
   function sendAiCommand() {
     if (!aiText.trim()) return;
     setAiReply(
       "Hotovo. Trénink jsem upravil podle tvého požadavku a zachoval celkový týdenní objem.",
     );
     setAiText("");
-  }
-
-  function createWorkout() {
-    if (!newWorkoutName.trim()) return;
-    const workout: Workout = {
-      day: newWorkoutDay,
-      title: newWorkoutName.trim(),
-      meta: "0 cviků · nový trénink",
-      state: "Naplánováno",
-      tone: "",
-      focus: newWorkoutFocus.trim() || "Vlastní tréninkový cíl",
-      exercises: [],
-    };
-    setWorkouts((current) => [...current, workout]);
-    setNewWorkoutName("");
-    setNewWorkoutFocus("");
-    setNewWorkoutOpen(false);
-    setWorkoutTab("plan");
-    setSelectedWorkout(workout);
   }
 
   function openFoodSearch() {
@@ -1005,7 +1021,7 @@ function App() {
           <div>
             <p className="eyebrow">{pageCopy[activePage].eyebrow}</p>
             <h1>{pageCopy[activePage].title}</h1>
-            <p className="subtitle">{pageCopy[activePage].subtitle}</p>
+            <p className="subtitle">{activePage === "workouts" && plan ? planSummary(plan) : activePage === "dashboard" ? dashboardSubtitle : pageCopy[activePage].subtitle}</p>
           </div>
           <div className="top-actions">
             <Button className="search-button"><Icon name="search" size={18} /><span>Hledat</span><kbd>⌘ K</kbd></Button>
@@ -1033,8 +1049,8 @@ function App() {
         <section className="metrics-grid">
           <article className="metric-card">
             <span className="metric-icon purple"><Icon name="dumbbell" /></span>
-            <div><p>Tréninky tento týden</p><strong>2 <small>/ 4</small></strong></div>
-            <div className="mini-bars">{[0, 1, 2, 3].map((item) => <i key={item} />)}</div>
+            <div><p>Tréninky tento týden</p><strong>{weekPlanned ? weekCompleted : "–"} <small>/ {weekPlanned}</small></strong></div>
+            <div className="mini-bars">{Array.from({ length: weekPlanned }, (_, index) => <i className={index < weekCompleted ? "done" : ""} key={index} />)}</div>
           </article>
           <article className="metric-card">
             <span className="metric-icon orange"><Icon name="activity" /></span>
@@ -1050,34 +1066,66 @@ function App() {
 
         <section className="content-grid">
           <article className="panel workout-panel">
-            <div className="panel-heading">
-              <div><span className="section-label">DNEŠNÍ TRÉNINK · {dateLabel}</span><h2>Hrudník & triceps</h2></div>
-              <Button className="ghost-button">Detail plánu <Icon name="arrow" size={16} /></Button>
-            </div>
-            <div className="workout-meta">
-              <span><Icon name="clock" size={17} /> 55 min</span>
-              <span><Icon name="dumbbell" size={17} /> 13 sérií</span>
-              <span><Icon name="activity" size={17} /> Střední intenzita</span>
-            </div>
-            <div className="exercise-list">
-              {exercises.map((exercise, index) => {
-                const done = completed.includes(index);
-                return (
-                  <div className={`exercise-row ${done ? "done" : ""}`} key={exercise.name}>
-                    <Button className="check-button" onClick={() => toggleExercise(index)}>
-                      {done && <Icon name="check" size={16} />}
-                    </Button>
-                    <span className="exercise-number">{String(index + 1).padStart(2, "0")}</span>
-                    <div className="exercise-name"><strong>{exercise.name}</strong><small>{exercise.sets} · {exercise.reps}</small></div>
-                    <strong className="exercise-weight">{exercise.weight}</strong>
-                    <Button className="row-arrow"><Icon name="arrow" size={17} /></Button>
+            {!plan ? (
+              <div className="empty-workout">
+                <span className="metric-icon purple"><Icon name="dumbbell" /></span>
+                <h3>{training.loaded ? "Zatím nemáš žádný plán" : "Načítám plán…"}</h3>
+                {training.loaded && (
+                  <>
+                    <p>Vygeneruj plán podle svého nastavení, nebo si sestav vlastní.</p>
+                    <Button className="accent-button" onClick={() => setDialog({ kind: "new-plan" })}><Icon name="plus" size={16} /> Vytvořit plán</Button>
+                  </>
+                )}
+              </div>
+            ) : dayWorkout ? (
+              <>
+                <div className="panel-heading">
+                  <div><span className="section-label">{selectedDay === today ? "DNEŠNÍ TRÉNINK" : "TRÉNINK"} · {dateLabel}</span><h2>{dayWorkout.title}</h2></div>
+                  <Button className="ghost-button" onClick={() => openWorkout(dayWorkout)}>Detail plánu <Icon name="arrow" size={16} /></Button>
+                </div>
+                <div className="workout-meta">
+                  <span><Icon name="clock" size={17} /> {dayWorkout.minutes} min</span>
+                  <span><Icon name="dumbbell" size={17} /> {dayWorkout.sets} {plural(dayWorkout.sets, "série", "série", "sérií")}</span>
+                  <span><Icon name="activity" size={17} /> {doneCount} z {dayWorkout.exercises.length} hotovo</span>
+                </div>
+                {selectedDay > today && <p className="workout-note">Cviky půjde odškrtávat až v den tréninku.</p>}
+                {doneCount > 0 && <p className="workout-note">Trénink je tento týden zamčený pro úpravy. Odemkneš ho odebráním odškrtnutí.</p>}
+                {dayProgress.error && <p className="plan-error" role="alert">{dayProgress.error}</p>}
+                {dayWorkout.exercises.length ? (
+                  <div className="exercise-list">
+                    {dayWorkout.exercises.map((exercise, index) => {
+                      const done = doneIds.has(exercise.item.id);
+                      return (
+                        <div className={`exercise-row ${done ? "done" : ""}`} key={exercise.item.id}>
+                          <button aria-label={`${done ? "Zrušit odškrtnutí" : "Odškrtnout"}: ${exercise.item.name}`} aria-pressed={done} className="check-button" disabled={selectedDay > today || !dayProgress.progress} onClick={() => { if (done) setDialog({ kind: "untick", item: exercise.item }); else void dayProgress.toggle(exercise.item.id, true); }} type="button">
+                            {done && <Icon name="check" size={16} />}
+                          </button>
+                          <span className="exercise-number">{String(index + 1).padStart(2, "0")}</span>
+                          <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small></div>
+                          <strong className="exercise-weight">{exercise.rest ? `Pauza ${exercise.rest}` : ""}</strong>
+                          <Button className="row-arrow" onClick={() => openWorkout(dayWorkout)}><Icon name="arrow" size={17} /></Button>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-            <Button className="primary-button" onClick={() => setCompleted([0, 1, 2, 3])}>
-              <Icon name="dumbbell" size={18} /> Zahájit trénink
-            </Button>
+                ) : (
+                  <p className="workout-note">Trénink zatím nemá cviky, přidáš je v jeho detailu.</p>
+                )}
+                <Button className="primary-button" onClick={() => openWorkout(dayWorkout)}>
+                  <Icon name="dumbbell" size={18} /> Otevřít trénink
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="panel-heading">
+                  <div><span className="section-label">{selectedDay === today ? "DNES" : "TRÉNINK"} · {dateLabel}</span><h2>Volný den</h2></div>
+                </div>
+                <p className="workout-note">{nextWorkout ? `Další trénink: ${nextWorkout.day} – ${nextWorkout.title}.` : "V plánu zatím nemáš žádný trénink."}</p>
+                <Button className="primary-button" onClick={() => setActivePage("workouts")}>
+                  <Icon name="dumbbell" size={18} /> Zobrazit plán
+                </Button>
+              </>
+            )}
           </article>
 
           <div className="right-column">
@@ -1122,12 +1170,25 @@ function App() {
           <section className="page-content">
             <div className="page-toolbar">
               <div className="segmented">
-                <Button className={workoutTab === "plan" ? "selected" : ""} onClick={() => { setWorkoutTab("plan"); setSelectedWorkout(null); }}>Týdenní plán</Button>
-                <Button className={workoutTab === "history" ? "selected" : ""} onClick={() => { setWorkoutTab("history"); setSelectedWorkout(null); }}>Historie</Button>
+                <Button className={workoutTab === "plan" ? "selected" : ""} onClick={() => { setWorkoutTab("plan"); setSelectedWorkout(null); setPickTarget(null); }}>Týdenní plán</Button>
+                <Button className={workoutTab === "history" ? "selected" : ""} onClick={() => { setWorkoutTab("history"); setSelectedWorkout(null); setPickTarget(null); }}>Historie</Button>
                 <Button className={workoutTab === "library" ? "selected" : ""} onClick={() => { setWorkoutTab("library"); setSelectedWorkout(null); setSelectedExercise(null); }}>Knihovna cviků</Button>
               </div>
-              <Button className="accent-button" onClick={() => setNewWorkoutOpen(true)}><Icon name="plus" size={17} /> Nový trénink</Button>
+              {workoutTab === "plan" && !selectedWorkout && plan && (
+                <div className="plan-actions">
+                  <Button className="outline-small" disabled={planLocked} title={planLocked ? "Plán je zamčený: tento týden má odškrtnuté cviky." : undefined} onClick={() => setDialog({ kind: "new-plan" })}>Nový plán</Button>
+                  <Button className="outline-small danger" disabled={planLocked} title={planLocked ? "Plán je zamčený: tento týden má odškrtnuté cviky." : undefined} onClick={() => setDialog({ kind: "delete-plan" })}>Smazat plán</Button>
+                  <Button className="accent-button" disabled={freeWeekdays === 0} title={freeWeekdays === 0 ? "Každý den už má trénink." : undefined} onClick={() => setDialog({ kind: "workout", workout: null })}><Icon name="plus" size={17} /> Nový trénink</Button>
+                </div>
+              )}
             </div>
+
+            {pickTarget && workoutTab === "library" && !selectedWorkout && (
+              <div className="pick-banner">
+                <span>Přidáváš cviky do tréninku „{pickTarget.title}“. {pickNotice}</span>
+                <Button className="accent-button" onClick={finishPicking}>Hotovo</Button>
+              </div>
+            )}
 
             {selectedWorkout ? (
               <div className="workout-detail">
@@ -1139,52 +1200,86 @@ function App() {
                     <h2>{selectedWorkout.title}</h2>
                     <p>{selectedWorkout.focus}</p>
                   </div>
-                  <div className="detail-stats"><span><Icon name="clock" size={16} />{selectedWorkout.meta.split(" · ")[1]}</span><span><Icon name="dumbbell" size={16} />{selectedWorkout.exercises.length} cviků</span></div>
+                  <div className="detail-stats"><span><Icon name="clock" size={16} />{selectedWorkout.meta.split(" · ")[1]}</span><span><Icon name="dumbbell" size={16} />{selectedWorkout.exercises.length} {plural(selectedWorkout.exercises.length, "cvik", "cviky", "cviků")}</span></div>
                 </article>
                 <article className="panel workout-exercises-panel">
                   <div className="panel-heading">
                     <div><span className="section-label">PRŮBĚH TRÉNINKU</span><h2>Seznam cviků</h2></div>
-                    <span className="exercise-count">{selectedWorkout.exercises.length} položek</span>
+                    <div className="workout-actions">
+                      <Button className="accent-button" disabled={selectedWorkout.locked} onClick={() => startPicking(selectedWorkout)}><Icon name="plus" size={16} /> Přidat cvik</Button>
+                      <Button className="outline-small" disabled={selectedWorkout.locked} onClick={() => setDialog({ kind: "workout", workout: selectedWorkout })}>Upravit</Button>
+                      <Button className="outline-small danger" disabled={selectedWorkout.locked} onClick={() => setDialog({ kind: "delete-workout", workout: selectedWorkout })}>Smazat trénink</Button>
+                    </div>
                   </div>
+                  {selectedWorkout.locked && <div className="pick-banner"><span><Icon name="lock" size={14} /> {lockedWorkoutNote}</span></div>}
+                  {training.error && <p className="plan-error" role="alert">{training.error}</p>}
                   {selectedWorkout.exercises.length ? (
                     <div className="detail-exercise-list">
-                      {selectedWorkout.exercises.map((exercise, index) => (
-                        <div className="detail-exercise" key={exercise.name}>
-                          <span className="detail-exercise-number">{String(index + 1).padStart(2, "0")}</span>
-                          <div className="detail-exercise-main">
-                            <strong>{exercise.name}</strong>
-                            <span>{exercise.prescription}</span>
-                            <p>{exercise.description}</p>
+                      {selectedWorkout.exercises.map((exercise, index) => {
+                        const item = exercise.item;
+                        return (
+                          <div className="detail-exercise" key={item.id}>
+                            <span className="detail-exercise-number">{String(index + 1).padStart(2, "0")}</span>
+                            <div className="detail-exercise-main">
+                              <strong>{item.name}</strong>
+                              <span>{exercise.prescription}</span>
+                              {item.muscles.length > 0 && <p>{item.muscles.join(" · ")}</p>}
+                              <div className="exercise-actions">
+                                <button className="row-action" onClick={() => toggleHowTo(item)} type="button">{openHowTo === item.id ? "Skrýt postup" : "Jak cvik provést"}</button>
+                                <button aria-label="Posunout výš" className="row-action" disabled={training.busy || selectedWorkout.locked || index === 0} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "UP")} type="button">↑</button>
+                                <button aria-label="Posunout níž" className="row-action" disabled={training.busy || selectedWorkout.locked || index === selectedWorkout.exercises.length - 1} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "DOWN")} type="button">↓</button>
+                                <button className="row-action" disabled={selectedWorkout.locked} onClick={() => setDialog({ kind: "edit-exercise", workout: selectedWorkout, exercise })} type="button">Upravit</button>
+                                <button className="row-action danger" disabled={training.busy || selectedWorkout.locked} onClick={() => void training.removeExercise(selectedWorkout.id, item.id)} type="button">Odebrat</button>
+                              </div>
+                              {openHowTo === item.id && <p className="howto-text">{howTo[item.exerciseId] ?? "Načítám popis…"}</p>}
+                            </div>
+                            {exercise.rest && <span className="rest-pill"><Icon name="clock" size={14} /> Pauza {exercise.rest}</span>}
                           </div>
-                          <span className="rest-pill"><Icon name="clock" size={14} /> Pauza {exercise.rest}</span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
-                    <div className="empty-workout"><span className="metric-icon purple"><Icon name="dumbbell" /></span><h3>Trénink zatím nemá cviky</h3><p>Vyber cviky z knihovny a sestav si vlastní trénink.</p><Button className="outline-small" onClick={() => { setWorkoutTab("library"); setSelectedWorkout(null); setSelectedExercise(null); }}>Otevřít knihovnu cviků</Button></div>
+                    <div className="empty-workout"><span className="metric-icon purple"><Icon name="dumbbell" /></span><h3>Trénink zatím nemá cviky</h3><p>Vyber cviky z knihovny a sestav si vlastní trénink.</p><Button className="outline-small" onClick={() => startPicking(selectedWorkout)}>Vybrat cviky z knihovny</Button></div>
                   )}
                 </article>
               </div>
             ) : workoutTab === "plan" ? (
               <>
-                <div className="plan-overview panel">
-                  <div>
-                    <span className="section-label">AKTUÁLNÍ PROGRAM</span>
-                    <h2>Upper / Lower split</h2>
-                    <p>{workouts.length} tréninky týdně · 8 týdnů · zaměření na hypertrofii</p>
+                {planLocked && <div className="pick-banner"><span><Icon name="lock" size={14} /> {lockedPlanNote}</span></div>}
+                {training.error && <p className="plan-error" role="alert">{training.error}</p>}
+                {plan ? (
+                  workouts.length > 0 ? (
+                    <div className="workout-days-grid">
+                      {workouts.map((workout) => (
+                        <article className={`workout-day-card ${workout.tone}`} key={workout.id}>
+                          <div className="workout-card-top"><span className="day-tile">{workout.day}</span><span className="state-pill">{workout.locked && <Icon name="lock" size={10} />}{workout.state}</span></div>
+                          <h3>{workout.title}</h3><p>{workout.meta}</p>
+                          <div className="muscle-visual"><Icon name="dumbbell" size={32} /></div>
+                          <Button className="card-link" onClick={() => setSelectedWorkout(workout)}>{workout.tone === "today" ? "Otevřít trénink" : "Zobrazit detail"} <Icon name="arrow" size={15} /></Button>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="panel plan-empty">
+                      <div className="empty-workout">
+                        <span className="metric-icon purple"><Icon name="dumbbell" /></span>
+                        <h3>Plán zatím nemá žádné tréninky</h3>
+                        <p>Přidej první trénink a doplň do něj cviky z knihovny.</p>
+                        <Button className="accent-button" onClick={() => setDialog({ kind: "workout", workout: null })}><Icon name="plus" size={16} /> Nový trénink</Button>
+                      </div>
+                    </div>
+                  )
+                ) : training.loaded && (
+                  <div className="panel plan-empty">
+                    <div className="empty-workout">
+                      <span className="metric-icon purple"><Icon name="dumbbell" /></span>
+                      <h3>Zatím nemáš žádný plán</h3>
+                      <p>Vygeneruj plán podle svého nastavení, nebo si sestav vlastní.</p>
+                      <Button className="accent-button" onClick={() => setDialog({ kind: "new-plan" })}><Icon name="plus" size={16} /> Vytvořit plán</Button>
+                    </div>
                   </div>
-                  <div className="plan-progress"><span><strong>3.</strong> týden z 8</span><div><i /></div></div>
-                </div>
-                <div className="workout-days-grid">
-                  {workouts.map((workout, index) => (
-                    <article className={`workout-day-card ${workout.tone}`} key={`${workout.day}-${workout.title}-${index}`}>
-                      <div className="workout-card-top"><span className="day-tile">{workout.day}</span><span className="state-pill">{workout.state}</span></div>
-                      <h3>{workout.title}</h3><p>{workout.meta}</p>
-                      <div className="muscle-visual"><Icon name="dumbbell" size={32} /></div>
-                      <Button className="card-link" onClick={() => setSelectedWorkout(workout)}>{workout.tone === "today" ? "Otevřít trénink" : "Zobrazit detail"} <Icon name="arrow" size={15} /></Button>
-                    </article>
-                  ))}
-                </div>
+                )}
+                {plan && (
                 <div className="panel exercise-library">
                   <div className="panel-heading">
                     <div><span className="section-label">RYCHLÝ PŘEHLED</span><h2>Poslední tréninky</h2></div>
@@ -1196,9 +1291,10 @@ function App() {
                       ["Hrudník & triceps", "14. října", "6 840 kg", "58 min", "Skvělý"],
                       ["Nohy & core", "11. října", "9 240 kg", "72 min", "Dobrý"],
                       ["Záda & biceps", "9. října", "7 120 kg", "64 min", "Skvělý"],
-                    ].map((row) => <Button className="history-row history-row-button" key={row[1]} onClick={() => setSelectedWorkout(workoutPlan.find((item) => item.title === row[0]) ?? workoutPlan[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
+                    ].map((row) => <Button className="history-row history-row-button" key={row[1]} onClick={() => openHistoryWorkout(row[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
                   </div>
                 </div>
+                )}
               </>
             ) : workoutTab === "history" ? (
               <article className="panel history-page">
@@ -1212,7 +1308,7 @@ function App() {
                     ["Ramena & ruce", "6. října", "4 980 kg", "61 min", "Dobrý"],
                     ["Hrudník & triceps", "3. října", "6 520 kg", "56 min", "Skvělý"],
                     ["Nohy & core", "30. září", "8 940 kg", "69 min", "Dobrý"],
-                  ].map((row) => <Button className="history-row history-row-button" key={`${row[0]}-${row[1]}`} onClick={() => setSelectedWorkout(workoutPlan.find((item) => item.title === row[0]) ?? workoutPlan[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
+                  ].map((row) => <Button className="history-row history-row-button" key={`${row[0]}-${row[1]}`} onClick={() => openHistoryWorkout(row[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
                 </div>
               </article>
             ) : selectedExercise ? (
@@ -1221,6 +1317,7 @@ function App() {
                 <article className="panel exercise-detail">
                   <span className="section-label">{(selectedExercise.category?.name ?? "Cvik").toLocaleUpperCase("cs")}</span>
                   <h2>{selectedExercise.name}</h2>
+                  {pickTarget && <Button className="accent-button pick-add" onClick={() => setDialog({ kind: "add-exercise", exercise: selectedExercise })}><Icon name="plus" size={16} /> Přidat do tréninku</Button>}
                   <div className="exercise-facts">
                     <div><h3>Hlavní svaly</h3><NameTags items={selectedExercise.muscles} empty="—" /></div>
                     <div><h3>Vedlejší svaly</h3><NameTags items={selectedExercise.musclesSecondary} empty="—" /></div>
@@ -1266,7 +1363,10 @@ function App() {
                             <span>{exercise.category?.name ?? "Bez partie"}</span>
                             <p>{exercise.muscles.length ? exercise.muscles.map((muscle) => muscle.name).join(", ") : "Bez určených svalů"}</p>
                             <NameTags items={exercise.equipment} />
-                            <Button className="card-link" onClick={() => openExercise(exercise)}>Zobrazit detail <Icon name="arrow" size={15} /></Button>
+                            <div className="library-card-actions">
+                              <Button className="card-link" onClick={() => openExercise(exercise)}>Zobrazit detail <Icon name="arrow" size={15} /></Button>
+                              {pickTarget && <Button className="outline-small pick-add" onClick={() => setDialog({ kind: "add-exercise", exercise })}><Icon name="plus" size={14} /> Přidat do tréninku</Button>}
+                            </div>
                           </div>
                         </article>
                       ))}
@@ -1439,7 +1539,7 @@ function App() {
                   </AutoSettingsPanel>
                 )}
 
-                {settingsTab === "goals" && <GoalsSettings />}
+                {settingsTab === "goals" && authSession && <GoalsSettings token={authSession.token} onUnauthorized={signOut} />}
 
                 {settingsTab === "nutrition" && (
                   <AutoSettingsPanel section="nutrition">
@@ -1489,20 +1589,7 @@ function App() {
         )}
       </main>
 
-      {newWorkoutOpen && (
-        <div className="modal-overlay" onClick={() => setNewWorkoutOpen(false)}>
-          <form className="workout-modal" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); createWorkout(); }}>
-            <div className="modal-head"><div><span className="section-label">VLASTNÍ PLÁN</span><h2>Nový trénink</h2></div><Button className="close-button" onClick={() => setNewWorkoutOpen(false)}>×</Button></div>
-            <p className="modal-description">Pojmenuj nový trénink a zařaď ho do svého týdenního plánu.</p>
-            <label className="modal-field"><span>Název tréninku</span><input autoFocus onChange={(event) => setNewWorkoutName(event.target.value)} placeholder="Např. Full body" required value={newWorkoutName} /></label>
-            <div className="modal-field-row">
-              <label className="modal-field"><span>Den</span><select onChange={(event) => setNewWorkoutDay(event.target.value)} value={newWorkoutDay}>{week.map((item) => <option key={item.day}>{item.day}</option>)}</select></label>
-              <label className="modal-field"><span>Zaměření</span><input onChange={(event) => setNewWorkoutFocus(event.target.value)} placeholder="Síla, kondice…" value={newWorkoutFocus} /></label>
-            </div>
-            <div className="modal-actions"><Button className="outline-small" onClick={() => setNewWorkoutOpen(false)}>Zrušit</Button><Button className="accent-button" type="submit"><Icon name="plus" size={16} /> Vytvořit trénink</Button></div>
-          </form>
-        </div>
-      )}
+      {planDialog()}
 
       {addMealOpen && (
         <div className="modal-overlay" onClick={() => setAddMealOpen(false)}>

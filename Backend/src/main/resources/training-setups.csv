@@ -1,0 +1,11 @@
+# Equipment setups, richest first. The user gets the first one whose requirements are met; a day type without
+# a variant for it falls back to the next poorer setup. The last setup must require nothing.
+# requires: GYM (gym with machines, profile flag) and/or wger equipment ids joined by "+"
+# (1 = Velká činka, 3 = Jednoručky, 12 = Kladka). Variants of a setup use only its equipment, no bench.
+# setup;rank;requires;title
+GYM;1;GYM;Posilovna
+BARBELL_CABLE;2;1+3+12;Velká činka, jednoručky a kladky
+BARBELL;3;1+3;Velká činka a jednoručky
+CABLE;4;3+12;Jednoručky a kladky
+DUMBBELLS;5;3;Jednoručky
+BODYWEIGHT;6;;Vlastní váha

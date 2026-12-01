@@ -10,7 +10,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
@@ -55,7 +54,10 @@ public final class ProfileDtos {
             BigDecimal weightKg) {
     }
 
-    /** equipmentIds = ids of Wger equipment (exercises module). */
+    /**
+     * equipmentIds = ids of Wger equipment (exercises module). gymAccess = gym with machines; at least
+     * one of the two is required.
+     */
     public record Goals(
             @NotNull(message = "Vyberte hlavní cíl.")
             Goal goal,
@@ -73,8 +75,9 @@ public final class ProfileDtos {
             @Min(value = 15, message = "Délka tréninku musí být 15 až 240 minut.")
             @Max(value = 240, message = "Délka tréninku musí být 15 až 240 minut.")
             Integer workoutMinutes,
-            @NotEmpty(message = "Vyberte alespoň jedno vybavení.")
-            Set<@NotNull(message = "Neplatné vybavení.") Integer> equipmentIds) {
+            @NotNull(message = "Vyberte alespoň jedno vybavení.")
+            Set<@NotNull(message = "Neplatné vybavení.") Integer> equipmentIds,
+            boolean gymAccess) {
     }
 
     /**

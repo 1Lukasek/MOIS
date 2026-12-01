@@ -56,6 +56,9 @@ public class ProfileService {
     @Transactional
     public ProfileResponse updateGoals(long userId, Goals in) {
         Account account = accounts.get(userId);
+        if (!in.gymAccess() && in.equipmentIds().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vyberte alespoň jedno vybavení.");
+        }
         List<Equipment> equipment = equipmentRepository.findAllById(in.equipmentIds());
         if (equipment.size() != in.equipmentIds().size()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Vybrané vybavení neexistuje.");
@@ -68,6 +71,7 @@ public class ProfileService {
         p.setWorkoutMinutes(in.workoutMinutes());
         p.getEquipment().clear();
         p.getEquipment().addAll(equipment);
+        p.setGymAccess(in.gymAccess());
         return toResponse(account, p);
     }
 
@@ -118,7 +122,8 @@ public class ProfileService {
                 new Goals(p.getGoal(), p.getLevel(), p.getWorkoutsPerWeek(), p.getTargetWeightKg(),
                         p.getWorkoutMinutes(),
                         p.getEquipment().stream().map(Equipment::getId)
-                                .collect(Collectors.toCollection(TreeSet::new))),
+                                .collect(Collectors.toCollection(TreeSet::new)),
+                        p.isGymAccess()),
                 new Diet(p.getDietType(), p.getMealsPerDay(), sorted(p.getAllergies()),
                         sorted(p.getAvoidedFoods()), sorted(p.getPreferredProteins())));
     }
