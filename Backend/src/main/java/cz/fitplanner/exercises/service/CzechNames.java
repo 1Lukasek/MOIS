@@ -3,6 +3,7 @@ package cz.fitplanner.exercises.service;
 import cz.fitplanner.exercises.wger.WgerDtos.MuscleDto;
 import cz.fitplanner.exercises.wger.WgerDtos.NamedDto;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Czech names of Wger categories, equipment and muscles, by Wger id, applied once at sync time
@@ -55,6 +56,14 @@ final class CzechNames {
             Map.entry(15, "Soleus"));
 
     private CzechNames() {
+    }
+
+    /** Changes when any label changes, so stored rows are rebuilt (maps are sorted: Map.of order varies). */
+    static String fingerprint() {
+        return CatalogFingerprint.of(
+                new TreeMap<>(CATEGORIES).toString(),
+                new TreeMap<>(EQUIPMENT).toString(),
+                new TreeMap<>(MUSCLES).toString());
     }
 
     static String category(NamedDto c) {

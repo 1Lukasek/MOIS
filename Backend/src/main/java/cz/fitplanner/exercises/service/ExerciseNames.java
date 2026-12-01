@@ -31,17 +31,21 @@ public class ExerciseNames {
     }
 
     private final Map<Integer, String> czech = new HashMap<>();
+    private final String fingerprint;
 
     public ExerciseNames() {
+        List<Row> rows;
         try (InputStream in = new ClassPathResource(RESOURCE).getInputStream()) {
-            for (Row row : read(in)) {
-                if (czech.put(row.id(), row.czech()) != null) {
-                    throw new IllegalStateException(RESOURCE + ": duplicate id " + row.id());
-                }
-            }
+            rows = read(in);
         } catch (IOException ex) {
             throw new UncheckedIOException("Cannot read " + RESOURCE, ex);
         }
+        for (Row row : rows) {
+            if (czech.put(row.id(), row.czech()) != null) {
+                throw new IllegalStateException(RESOURCE + ": duplicate id " + row.id());
+            }
+        }
+        fingerprint = CatalogFingerprint.of(rows.stream().map(r -> r.id() + ";" + r.czech()).toArray(String[]::new));
     }
 
     /** Display name for the exercise, or null when it is excluded from the catalog. */
@@ -51,6 +55,10 @@ public class ExerciseNames {
             return cleanEnglish(english);
         }
         return cs.isEmpty() ? null : cs;
+    }
+
+    String fingerprint() {
+        return fingerprint;
     }
 
     static String cleanEnglish(String name) {

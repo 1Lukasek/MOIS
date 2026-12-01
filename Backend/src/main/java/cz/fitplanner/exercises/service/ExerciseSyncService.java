@@ -31,19 +31,25 @@ public class ExerciseSyncService {
 
     private final WgerClient wger;
     private final ExerciseNames exerciseNames;
+    private final ExerciseDescriptions exerciseDescriptions;
     private final ExerciseRepository exerciseRepository;
     private final MuscleRepository muscleRepository;
     private final EquipmentRepository equipmentRepository;
     private final ExerciseCategoryRepository categoryRepository;
     private final TransactionTemplate tx;
 
-    /** Downloads the Wger catalog if none is stored, or if it is left over from the old Czech-only sync. */
+    /** Downloads the Wger catalog if none is stored, or if it was built from other names, descriptions or labels. */
     public void syncIfNeeded() {
-        if (exerciseRepository.count() > 0 && !exerciseRepository.existsByNameEnIsNull()) {
-            log.info("Exercise catalog present, skipping Wger sync");
+        if (exerciseRepository.count() > 0 && !exerciseRepository.existsOutdated(catalogVersion())) {
+            log.info("Exercise catalog up to date, skipping Wger sync");
             return;
         }
         sync();
+    }
+
+    private String catalogVersion() {
+        return CatalogFingerprint.of(
+                exerciseNames.fingerprint(), exerciseDescriptions.fingerprint(), CzechNames.fingerprint());
     }
 
     /** Fetches everything first (no DB connection held), then stores in one transaction. */
@@ -69,6 +75,8 @@ public class ExerciseSyncService {
         Map<Integer, ExerciseCategory> categories = index(categoryRepository.saveAll(
                 categoryDtos.stream().map(ExerciseSyncService::toCategory).toList()), ExerciseCategory::getId);
 
+        String version = catalogVersion();
+        int untranslated = 0;
         List<Exercise> exercises = new ArrayList<>();
         for (ExerciseDto dto : exerciseDtos) {
             TranslationDto t = dto.translations().stream()
@@ -85,7 +93,12 @@ public class ExerciseSyncService {
             e.setId(dto.id());
             e.setName(name);
             e.setNameEn(t.name().trim());
-            e.setDescription(HtmlText.toPlain(t.description()));
+            String english = HtmlText.toPlain(t.description());
+            if (english != null && !exerciseDescriptions.isTranslated(dto.id())) {
+                untranslated++;
+            }
+            e.setDescription(exerciseDescriptions.resolve(dto.id(), english));
+            e.setCatalogVersion(version);
             e.setCategory(dto.category() == null ? null : require(categories, dto.category().id(), "category"));
             dto.muscles().forEach(m -> e.getMuscles().add(require(muscles, m.id(), "muscle")));
             dto.musclesSecondary().forEach(m -> e.getMusclesSecondary().add(require(muscles, m.id(), "muscle")));
@@ -93,6 +106,9 @@ public class ExerciseSyncService {
             exercises.add(e);
         }
 
+        if (untranslated > 0) {
+            log.info("{} exercises have no Czech description yet and keep the English one", untranslated);
+        }
         Set<Integer> keep = exercises.stream().map(Exercise::getId).collect(Collectors.toSet());
         exerciseRepository.deleteAll(exerciseRepository.findAll().stream()
                 .filter(e -> !keep.contains(e.getId())).toList());

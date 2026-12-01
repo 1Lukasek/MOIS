@@ -4,14 +4,21 @@ import {
   ApiError,
   createMeal as createMealRequest,
   deleteMeal as deleteMealRequest,
+  getExercise,
+  getExerciseFilters,
   getFood,
   getMeals,
+  searchExercises,
   searchFoods,
   type AuthSession,
+  type ExerciseDetail,
+  type ExerciseFilters,
+  type ExerciseSummary,
   type Food,
   type FoodSearchResult,
   type MealEntry,
   type MealType,
+  type PageResponse,
 } from "./api";
 
 type IconName =
@@ -140,6 +147,15 @@ function Button({
   );
 }
 
+function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
+  if (!items.length) return empty ? <p>{empty}</p> : null;
+  return (
+    <ul className="library-tags">
+      {items.map((item) => <li className="library-tag" key={item.id}>{item.name}</li>)}
+    </ul>
+  );
+}
+
 function localDateString(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -261,13 +277,7 @@ const workoutPlan: Workout[] = [
   },
 ];
 
-const exerciseLibrary = Array.from(
-  new Map(
-    workoutPlan
-      .flatMap((workout) => workout.exercises)
-      .map((exercise) => [exercise.name, exercise]),
-  ).values(),
-);
+const libraryPageSize = 20;
 
 type Page = "dashboard" | "workouts" | "meals" | "stats" | "ai" | "settings";
 
@@ -557,11 +567,11 @@ const darkThemeClasses = [
   "[&_:is(.plan-overview,.workout-detail-hero)]:bg-none!",
   "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.settings-actions,.quiet-hours)]:bg-[#2b2534]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
-  "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,kbd)]:bg-[#342b42]!",
+  "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,kbd)]:bg-[#342b42]!",
   "[&_:is(.donut,.calorie-ring)]:after:bg-[#211d28]!",
   "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span)]:text-slate-100!",
   "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.chart-y,.chart-labels,.legend,.bar-chart_span,.text-slate-600,.text-slate-700)]:text-slate-300!",
-  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.library-card_div>span)]:text-violet-300!",
+  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.library-card_div>span,.library-tag)]:text-violet-300!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:text-violet-200!",
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
@@ -628,6 +638,17 @@ function App() {
   const [newWorkoutDay, setNewWorkoutDay] = useState("SO");
   const [newWorkoutFocus, setNewWorkoutFocus] = useState("");
   const [libraryQuery, setLibraryQuery] = useState("");
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [libraryCategory, setLibraryCategory] = useState<number | null>(null);
+  const [libraryMuscle, setLibraryMuscle] = useState<number | null>(null);
+  const [libraryEquipment, setLibraryEquipment] = useState<number | null>(null);
+  const [libraryPage, setLibraryPage] = useState(0);
+  const [libraryResult, setLibraryResult] = useState<PageResponse<ExerciseSummary> | null>(null);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+  const [exerciseFilters, setExerciseFilters] = useState<ExerciseFilters | null>(null);
+  const [selectedExercise, setSelectedExercise] = useState<ExerciseDetail | null>(null);
+  const [exerciseDetailLoading, setExerciseDetailLoading] = useState(false);
   const [mealEntries, setMealEntries] = useState<MealEntry[]>([]);
   const [mealLoading, setMealLoading] = useState(false);
   const [mealSubmitting, setMealSubmitting] = useState(false);
@@ -729,6 +750,94 @@ function App() {
       cancelled = true;
     };
   }, [authSession, foodDatabaseOpen, foodSearchRevision, submittedFoodQuery]);
+
+  const libraryOpen = activePage === "workouts" && workoutTab === "library";
+
+  // Typing pause before searching; the page resets together with the query in one render.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setLibrarySearch(libraryQuery.trim());
+      setLibraryPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [libraryQuery]);
+
+  useEffect(() => {
+    if (!libraryOpen || !authSession || exerciseFilters) return;
+
+    let cancelled = false;
+    getExerciseFilters(authSession.token)
+      .then((filters) => {
+        if (!cancelled) setExerciseFilters(filters);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setLibraryError(cause instanceof Error ? cause.message : "Filtry se nepodařilo načíst.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession, libraryOpen, exerciseFilters]);
+
+  useEffect(() => {
+    if (!libraryOpen || !authSession) return;
+
+    let cancelled = false;
+    setLibraryLoading(true);
+    setLibraryError("");
+    searchExercises(authSession.token, {
+      q: librarySearch,
+      categoryId: libraryCategory,
+      muscleId: libraryMuscle,
+      equipmentId: libraryEquipment,
+      page: libraryPage,
+      size: libraryPageSize,
+    })
+      .then((result) => {
+        if (!cancelled) setLibraryResult(result);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setLibraryError(cause instanceof Error ? cause.message : "Cviky se nepodařilo načíst.");
+      })
+      .finally(() => {
+        if (!cancelled) setLibraryLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession, libraryOpen, librarySearch, libraryCategory, libraryMuscle, libraryEquipment, libraryPage]);
+
+  function changeLibraryFilter(setFilter: (id: number | null) => void, value: string) {
+    setFilter(value ? Number(value) : null);
+    setLibraryPage(0);
+  }
+
+  function openExercise(summary: ExerciseSummary) {
+    if (!authSession) return;
+    setSelectedExercise({ ...summary, description: null });
+    setExerciseDetailLoading(true);
+    getExercise(authSession.token, summary.id)
+      .then((detail) => setSelectedExercise((current) => (current?.id === detail.id ? detail : current)))
+      .catch((cause: unknown) => {
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setLibraryError(cause instanceof Error ? cause.message : "Cvik se nepodařilo načíst.");
+      })
+      .finally(() => setExerciseDetailLoading(false));
+  }
 
   function signOut() {
     try {
@@ -1015,7 +1124,7 @@ function App() {
               <div className="segmented">
                 <Button className={workoutTab === "plan" ? "selected" : ""} onClick={() => { setWorkoutTab("plan"); setSelectedWorkout(null); }}>Týdenní plán</Button>
                 <Button className={workoutTab === "history" ? "selected" : ""} onClick={() => { setWorkoutTab("history"); setSelectedWorkout(null); }}>Historie</Button>
-                <Button className={workoutTab === "library" ? "selected" : ""} onClick={() => { setWorkoutTab("library"); setSelectedWorkout(null); }}>Knihovna cviků</Button>
+                <Button className={workoutTab === "library" ? "selected" : ""} onClick={() => { setWorkoutTab("library"); setSelectedWorkout(null); setSelectedExercise(null); }}>Knihovna cviků</Button>
               </div>
               <Button className="accent-button" onClick={() => setNewWorkoutOpen(true)}><Icon name="plus" size={17} /> Nový trénink</Button>
             </div>
@@ -1052,7 +1161,7 @@ function App() {
                       ))}
                     </div>
                   ) : (
-                    <div className="empty-workout"><span className="metric-icon purple"><Icon name="dumbbell" /></span><h3>Trénink zatím nemá cviky</h3><p>Vyber cviky z knihovny a sestav si vlastní trénink.</p><Button className="outline-small" onClick={() => { setWorkoutTab("library"); setSelectedWorkout(null); }}>Otevřít knihovnu cviků</Button></div>
+                    <div className="empty-workout"><span className="metric-icon purple"><Icon name="dumbbell" /></span><h3>Trénink zatím nemá cviky</h3><p>Vyber cviky z knihovny a sestav si vlastní trénink.</p><Button className="outline-small" onClick={() => { setWorkoutTab("library"); setSelectedWorkout(null); setSelectedExercise(null); }}>Otevřít knihovnu cviků</Button></div>
                   )}
                 </article>
               </div>
@@ -1106,20 +1215,72 @@ function App() {
                   ].map((row) => <Button className="history-row history-row-button" key={`${row[0]}-${row[1]}`} onClick={() => setSelectedWorkout(workoutPlan.find((item) => item.title === row[0]) ?? workoutPlan[0])}>{row.map((cell) => <span key={cell}>{cell}</span>)}</Button>)}
                 </div>
               </article>
+            ) : selectedExercise ? (
+              <div className="workout-detail">
+                <Button className="back-button" onClick={() => setSelectedExercise(null)}><Icon name="arrow" size={16} /> Zpět do knihovny</Button>
+                <article className="panel exercise-detail">
+                  <span className="section-label">{(selectedExercise.category?.name ?? "Cvik").toLocaleUpperCase("cs")}</span>
+                  <h2>{selectedExercise.name}</h2>
+                  <div className="exercise-facts">
+                    <div><h3>Hlavní svaly</h3><NameTags items={selectedExercise.muscles} empty="—" /></div>
+                    <div><h3>Vedlejší svaly</h3><NameTags items={selectedExercise.musclesSecondary} empty="—" /></div>
+                    <div><h3>Vybavení</h3><NameTags items={selectedExercise.equipment} empty="—" /></div>
+                  </div>
+                  <div className="exercise-description">
+                    <h3>Popis</h3>
+                    {exerciseDetailLoading ? <p role="status">Načítám popis…</p> : libraryError ? <p className="text-red-700" role="alert">{libraryError}</p> : selectedExercise.description ? selectedExercise.description.split("\n").map((line, index) => <p key={index}>{line}</p>) : <p>Cvik nemá popis.</p>}
+                    <small>Zdroj popisu: katalog wger.</small>
+                  </div>
+                </article>
+              </div>
             ) : (
               <article className="panel library-page">
                 <div className="library-header">
-                  <div><span className="section-label">DATABÁZE CVIKŮ</span><h2>Knihovna cviků</h2><p>Technika a doporučení pro cviky ve tvém plánu.</p></div>
+                  <div><span className="section-label">DATABÁZE CVIKŮ</span><h2>Knihovna cviků</h2><p>Katalog cviků s filtrem podle partie, svalu a vybavení.</p></div>
                   <label className="library-search"><Icon name="search" size={17} /><input aria-label="Hledat cvik" onChange={(event) => setLibraryQuery(event.target.value)} placeholder="Hledat cvik…" value={libraryQuery} /></label>
                 </div>
-                <div className="library-grid">
-                  {exerciseLibrary.filter((exercise) => exercise.name.toLocaleLowerCase("cs").includes(libraryQuery.toLocaleLowerCase("cs"))).map((exercise) => (
-                    <article className="library-card" key={exercise.name}>
-                      <span className="library-icon"><Icon name="dumbbell" size={21} /></span>
-                      <div><h3>{exercise.name}</h3><span>{exercise.prescription}</span><p>{exercise.description}</p></div>
-                    </article>
-                  ))}
+                <div className="library-filters">
+                  <select aria-label="Partie" onChange={(event) => changeLibraryFilter(setLibraryCategory, event.target.value)} value={libraryCategory ?? ""}>
+                    <option value="">Všechny partie</option>
+                    {exerciseFilters?.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                  <select aria-label="Sval" onChange={(event) => changeLibraryFilter(setLibraryMuscle, event.target.value)} value={libraryMuscle ?? ""}>
+                    <option value="">Všechny svaly</option>
+                    {exerciseFilters?.muscles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                  <select aria-label="Vybavení" onChange={(event) => changeLibraryFilter(setLibraryEquipment, event.target.value)} value={libraryEquipment ?? ""}>
+                    <option value="">Všechno vybavení</option>
+                    {exerciseFilters?.equipment.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
                 </div>
+                {libraryError && <div className="library-status text-red-700" role="alert">{libraryError}</div>}
+                {libraryLoading && !libraryResult && <div className="library-status" role="status">Načítám cviky…</div>}
+                {libraryResult && (
+                  <>
+                    <div className="library-grid" aria-busy={libraryLoading}>
+                      {libraryResult.items.map((exercise) => (
+                        <article className="library-card" key={exercise.id}>
+                          <span className="library-icon"><Icon name="dumbbell" size={21} /></span>
+                          <div>
+                            <h3>{exercise.name}</h3>
+                            <span>{exercise.category?.name ?? "Bez partie"}</span>
+                            <p>{exercise.muscles.length ? exercise.muscles.map((muscle) => muscle.name).join(", ") : "Bez určených svalů"}</p>
+                            <NameTags items={exercise.equipment} />
+                            <Button className="card-link" onClick={() => openExercise(exercise)}>Zobrazit detail <Icon name="arrow" size={15} /></Button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                    {!libraryResult.items.length && !libraryLoading && <div className="library-status">Žádný cvik neodpovídá hledání.</div>}
+                    <div className="library-pager">
+                      <span>{libraryResult.total ? `${libraryResult.page * libraryResult.size + 1}–${Math.min((libraryResult.page + 1) * libraryResult.size, libraryResult.total)} z ${libraryResult.total} cviků` : "0 cviků"}</span>
+                      <div>
+                        <Button className="outline-small" disabled={libraryPage === 0 || libraryLoading} onClick={() => setLibraryPage((page) => Math.max(0, page - 1))}>Předchozí</Button>
+                        <Button className="outline-small" disabled={(libraryResult.page + 1) * libraryResult.size >= libraryResult.total || libraryLoading} onClick={() => setLibraryPage((page) => page + 1)}>Další</Button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </article>
             )}
           </section>

@@ -1,9 +1,11 @@
 package cz.fitplanner.exercises.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +32,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class ExerciseSyncServiceTest {
 
+    private final ExerciseDescriptions descriptions = new ExerciseDescriptions();
+
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     void storesCzechDataAndDropsExcludedAndStaleExercises() {
@@ -44,12 +48,14 @@ class ExerciseSyncServiceTest {
         when(wger.fetchCategories()).thenReturn(List.of(category));
         ExerciseDto bench = new ExerciseDto(73, category, List.of(pecs), List.of(), List.of(dumbbell), List.of(
                 new TranslationDto("Bankdrücken", "<p>Hallo</p>", 1),
-                new TranslationDto("Bench Press", "<p>Lie <b>down</b>.</p><ul><li>Push</li></ul>", 2)));
+                new TranslationDto("Bench Press", "<p>Lie <b>down</b>.</p>", 2)));
         ExerciseDto custom = new ExerciseDto(2700, category, List.of(), List.of(), List.of(), List.of(
                 new TranslationDto("Bench Press (Custom)", "", 2)));
         ExerciseDto germanOnly = new ExerciseDto(1, category, List.of(), List.of(), List.of(), List.of(
                 new TranslationDto("Nur Deutsch", "", 1)));
-        when(wger.fetchExercises()).thenReturn(List.of(bench, custom, germanOnly));
+        ExerciseDto newMove = new ExerciseDto(999_999, category, List.of(), List.of(), List.of(), List.of(
+                new TranslationDto("New Move (Custom):", "<p>Lie <b>down</b>.</p><ul><li>Push</li></ul>", 2)));
+        when(wger.fetchExercises()).thenReturn(List.of(bench, custom, germanOnly, newMove));
 
         ExerciseRepository exercises = mock(ExerciseRepository.class);
         MuscleRepository muscles = mock(MuscleRepository.class);
@@ -63,28 +69,70 @@ class ExerciseSyncServiceTest {
         stale.setId(5);
         when(exercises.findAll()).thenReturn(List.of(stale));
 
+        service(wger, exercises, muscles, equipment, categories).sync();
+
+        ArgumentCaptor<Iterable> saved = ArgumentCaptor.forClass(Iterable.class);
+        verify(exercises).saveAll(saved.capture());
+        List<Exercise> stored = toList(saved.getValue());
+        assertEquals(2, stored.size());
+
+        Exercise translated = stored.get(0);
+        assertEquals(73, translated.getId());
+        assertEquals("Bench press", translated.getName());
+        assertEquals("Bench Press", translated.getNameEn());
+        assertEquals(descriptions.resolve(73, null), translated.getDescription());
+        assertTrue(translated.getDescription().startsWith("Lehněte si na lavici"));
+        assertEquals("Prsa", translated.getCategory().getName());
+        assertEquals("Prsní svaly", translated.getMuscles().iterator().next().getName());
+        assertEquals("Jednoručky", translated.getEquipment().iterator().next().getName());
+        assertTrue(translated.getMusclesSecondary().isEmpty());
+
+        Exercise notTranslated = stored.get(1);
+        assertEquals("New Move", notTranslated.getName());
+        assertEquals("Lie down.\n• Push", notTranslated.getDescription());
+
+        assertNotNull(translated.getCatalogVersion());
+        assertEquals(16, translated.getCatalogVersion().length());
+        assertEquals(translated.getCatalogVersion(), notTranslated.getCatalogVersion());
+        verify(exercises).deleteAll(List.of(stale));
+    }
+
+    @Test
+    void skipsSyncWhenCatalogIsCurrent() {
+        WgerClient wger = mock(WgerClient.class);
+        ExerciseRepository exercises = mock(ExerciseRepository.class);
+        when(exercises.count()).thenReturn(5L);
+        when(exercises.existsOutdated(anyString())).thenReturn(false);
+
+        service(wger, exercises, mock(MuscleRepository.class), mock(EquipmentRepository.class),
+                mock(ExerciseCategoryRepository.class)).syncIfNeeded();
+
+        verify(wger, never()).fetchExercises();
+    }
+
+    @Test
+    void syncsAgainWhenStoredRowsAreOutdated() {
+        WgerClient wger = mock(WgerClient.class);
+        ExerciseRepository exercises = mock(ExerciseRepository.class);
+        when(exercises.count()).thenReturn(5L);
+        when(exercises.existsOutdated(anyString())).thenReturn(true);
+
+        service(wger, exercises, mock(MuscleRepository.class), mock(EquipmentRepository.class),
+                mock(ExerciseCategoryRepository.class)).syncIfNeeded();
+
+        verify(wger).fetchExercises();
+    }
+
+    private ExerciseSyncService service(WgerClient wger, ExerciseRepository exercises, MuscleRepository muscles,
+                                        EquipmentRepository equipment, ExerciseCategoryRepository categories) {
         TransactionTemplate tx = new TransactionTemplate() {
             @Override
             public <T> T execute(TransactionCallback<T> action) {
                 return action.doInTransaction(null);
             }
         };
-        new ExerciseSyncService(wger, new ExerciseNames(), exercises, muscles, equipment, categories, tx).sync();
-
-        ArgumentCaptor<Iterable> saved = ArgumentCaptor.forClass(Iterable.class);
-        verify(exercises).saveAll(saved.capture());
-        List<Exercise> stored = toList(saved.getValue());
-        assertEquals(1, stored.size());
-        Exercise e = stored.get(0);
-        assertEquals(73, e.getId());
-        assertEquals("Bench press", e.getName());
-        assertEquals("Bench Press", e.getNameEn());
-        assertEquals("Lie down.\n• Push", e.getDescription());
-        assertEquals("Prsa", e.getCategory().getName());
-        assertEquals("Prsní svaly", e.getMuscles().iterator().next().getName());
-        assertEquals("Jednoručky", e.getEquipment().iterator().next().getName());
-        verify(exercises).deleteAll(List.of(stale));
-        assertTrue(e.getMusclesSecondary().isEmpty());
+        return new ExerciseSyncService(wger, new ExerciseNames(), descriptions, exercises, muscles, equipment,
+                categories, tx);
     }
 
     @SuppressWarnings("unchecked")
