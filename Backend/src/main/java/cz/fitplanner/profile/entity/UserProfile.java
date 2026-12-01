@@ -68,6 +68,9 @@ public class UserProfile {
             inverseJoinColumns = @JoinColumn(name = "equipment_id"))
     private Set<Equipment> equipment = new HashSet<>();
 
+    /** Gym with machines available. Wger equipment cannot say this: machines have no equipment there. */
+    private boolean gymAccess;
+
     // diet
     /** Czech text as sent by the frontend, e.g. "Bez omezení". Not interpreted yet. */
     private String dietType;

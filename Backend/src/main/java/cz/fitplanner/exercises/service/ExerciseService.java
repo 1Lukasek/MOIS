@@ -17,8 +17,10 @@ import cz.fitplanner.exercises.repository.MuscleRepository;
 import java.text.Collator;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -76,6 +78,14 @@ public class ExerciseService {
         return new ExerciseDetail(e.getId(), e.getName(), e.getDescription(),
                 category(e.getCategory()), muscles(e.getMuscles()), muscles(e.getMusclesSecondary()),
                 equipment(e.getEquipment()));
+    }
+
+    /** Summaries of the given exercises by id. Ids that are not in the catalog are absent. */
+    @Transactional(readOnly = true)
+    public Map<Integer, ExerciseSummary> summaries(Collection<Integer> ids) {
+        Map<Integer, ExerciseSummary> result = new HashMap<>();
+        exerciseRepository.findAllById(ids).forEach(e -> result.put(e.getId(), toSummary(e)));
+        return result;
     }
 
     @Transactional(readOnly = true)

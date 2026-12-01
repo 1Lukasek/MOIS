@@ -199,6 +199,9 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .detail-exercise-main strong { font-size: 13px; }
 .detail-exercise-main > span { margin-top: 3px; color: #7650c6; font-size: 9px; font-weight: 700; }
 .detail-exercise-main p { max-width: 690px; margin: 8px 0 0; color: #88838c; font-size: 10px; line-height: 1.55; }
+.howto-toggle { justify-self: start; margin-top: 8px; padding: 0; border: 0; background: none; color: #7650c6; font-family: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.howto-toggle:hover { text-decoration: underline; }
+.howto-text { white-space: pre-line; }
 .rest-pill { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 7px; background: #f5f2f6; color: #7e7882; font-size: 9px; white-space: nowrap; }
 .empty-workout { min-height: 250px; display: grid; place-items: center; align-content: center; text-align: center; }
 .empty-workout h3 { margin-top: 12px; font-size: 14px; }

@@ -85,6 +85,61 @@ export type ExerciseSearch = {
   size?: number;
 };
 
+export type Goal = "MUSCLE_GAIN" | "WEIGHT_LOSS" | "MAINTENANCE" | "FITNESS";
+
+export type ExperienceLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+
+/** Training settings of the profile. goal, level, workoutsPerWeek and workoutMinutes are null until first saved. */
+export type ProfileGoals = {
+  goal: Goal | null;
+  level: ExperienceLevel | null;
+  workoutsPerWeek: number | null;
+  targetWeightKg: number | null;
+  workoutMinutes: number | null;
+  /** Ids of wger equipment (exercises module). */
+  equipmentIds: number[];
+  /** Gym with machines, which wger equipment cannot express. */
+  gymAccess: boolean;
+};
+
+export type ExerciseRole = "MAIN" | "ACCESSORY" | "TIMED" | "CARDIO";
+
+/** Reps are null for TIMED and CARDIO. durationSeconds is per set (TIMED) or the whole block (CARDIO). */
+export type PlanExercise = {
+  exerciseId: number;
+  name: string;
+  muscles: string[];
+  role: ExerciseRole;
+  sets: number;
+  repsMin: number | null;
+  repsMax: number | null;
+  restSeconds: number;
+  durationSeconds: number | null;
+};
+
+/** weekday is ISO (1 = Monday), index the 1-based position in the week. */
+export type PlanDay = {
+  index: number;
+  weekday: number;
+  type: string;
+  title: string;
+  estimatedMinutes: number;
+  exercises: PlanExercise[];
+};
+
+/** level, goal, daysPerWeek and workoutMinutes are the settings the plan was generated from. */
+export type TrainingPlan = {
+  id: number;
+  createdAt: string;
+  level: ExperienceLevel;
+  goal: Goal;
+  daysPerWeek: number;
+  workoutMinutes: number;
+  setup: string;
+  setupTitle: string;
+  days: PlanDay[];
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -193,6 +248,32 @@ export function getExerciseFilters(token: string): Promise<ExerciseFilters> {
 
 export function getExercise(token: string, id: number): Promise<ExerciseDetail> {
   return request(`/api/exercises/${id}`, token);
+}
+
+export function getGoals(token: string): Promise<ProfileGoals> {
+  return request<{ goals: ProfileGoals }>("/api/profile", token).then((profile) => profile.goals);
+}
+
+export function saveGoals(token: string, goals: ProfileGoals): Promise<ProfileGoals> {
+  return request<{ goals: ProfileGoals }>("/api/profile/goals", token, {
+    method: "PUT",
+    body: JSON.stringify(goals),
+  }).then((profile) => profile.goals);
+}
+
+/** The active plan, or null if the user has none yet. */
+export async function getTrainingPlan(token: string): Promise<TrainingPlan | null> {
+  try {
+    return await request<TrainingPlan>("/api/training/plan", token);
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 404) return null;
+    throw cause;
+  }
+}
+
+/** Generates a new plan from the saved profile; the previous plan is archived. */
+export function generateTrainingPlan(token: string): Promise<TrainingPlan> {
+  return request("/api/training/plan", token, { method: "POST" });
 }
 
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {
