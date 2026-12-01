@@ -66,10 +66,9 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .metric-card small { color: #a39fa7; font: 500 11px "DM Sans", sans-serif; }
 .trend, .delta { margin-left: auto; align-self: flex-start; color: #33855c; background: #e5f5ec; border-radius: 6px; padding: 4px 7px; font-size: 10px; font-weight: 700; }
 .mini-bars { margin-left: auto; height: 38px; display: flex; align-items: end; gap: 4px; }
-.mini-bars i { width: 5px; height: 70%; background: #d9cbfb; border-radius: 4px; }
-.mini-bars i:nth-child(2) { height: 88%; background: #9163f0; }
-.mini-bars i:nth-child(3) { height: 48%; }
-.mini-bars i:nth-child(4) { height: 25%; }
+.mini-bars i { width: 5px; height: 70%; background: #e3daf9; border-radius: 4px; }
+.mini-bars i.done { height: 100%; background: #8c5cf6; }
+.workout-note { margin: 0 0 12px; color: #918d96; font-size: 11px; }
 
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(360px, .8fr); gap: 14px; align-items: start; }
 .panel { background: white; border: 1px solid #ebe8ec; border-radius: 15px; padding: 24px; box-shadow: 0 4px 18px #27202d08; }

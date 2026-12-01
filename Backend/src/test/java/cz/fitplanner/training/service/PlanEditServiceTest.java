@@ -79,9 +79,9 @@ class PlanEditServiceTest {
     }
 
     @Test
-    void addsWorkoutsAndSeveralCanShareAWeekday() {
+    void addsWorkouts() {
         service.addDay(5L, new DayRequest(" Ráno ", 3, "  "));
-        PlanResponse response = service.addDay(5L, new DayRequest("Večer", 3, "Kardio po práci"));
+        PlanResponse response = service.addDay(5L, new DayRequest("Večer", 5, "Kardio po práci"));
 
         assertEquals(2, response.days().size());
         DayResponse morning = response.days().get(0);
@@ -91,6 +91,7 @@ class PlanEditServiceTest {
         assertNull(morning.type());
         assertEquals(0, morning.estimatedMinutes());
         assertEquals("Večer", response.days().get(1).title());
+        assertEquals(5, response.days().get(1).weekday());
         assertEquals("Kardio po práci", response.days().get(1).focus());
         assertEquals(List.of(1, 2), plan.getDays().stream().map(PlanDay::getDayIndex).toList());
         verify(plans, atLeastOnce()).flush();
@@ -108,16 +109,22 @@ class PlanEditServiceTest {
     }
 
     @Test
-    void refusesTooManyWorkoutsButDeletedOnesDoNotCount() {
-        for (int i = 0; i < PlanEditService.MAX_WORKOUTS; i++) {
-            day(i + 1L, 1);
-        }
-        ApiException ex = assertThrows(ApiException.class, () -> service.addDay(5L, new DayRequest("Další", 1, null)));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    void oneWorkoutPerWeekdayAndADeletedOneFreesItsDay() {
+        day(10L, 2);
+        day(11L, 4);
+
+        ApiException clash = assertThrows(ApiException.class, () -> service.addDay(5L, new DayRequest("Další", 2, null)));
+        assertEquals(HttpStatus.CONFLICT, clash.getStatus());
+        assertEquals("V tento den už trénink máte.", clash.getMessage());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> service.updateDay(5L, 11L, new DayRequest("Čtvrtek", 2, null))).getStatus());
+        assertEquals(4, plan.getDays().get(1).getWeekday(), "a refused move changes nothing");
+
+        service.updateDay(5L, 11L, new DayRequest("Čtvrtek", 4, "stejný den je v pořádku"));
+        assertEquals("Čtvrtek", plan.getDays().get(1).getName());
 
         plan.getDays().getFirst().setDeletedAt(Instant.now());
-        PlanResponse response = service.addDay(5L, new DayRequest("Další", 1, null));
-        assertEquals(PlanEditService.MAX_WORKOUTS, response.days().size());
+        assertEquals(2, service.addDay(5L, new DayRequest("Znovu", 2, null)).days().size());
     }
 
     @Test

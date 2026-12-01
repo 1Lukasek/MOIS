@@ -8,16 +8,85 @@ import {
   deletePlanExercise,
   deleteWorkout,
   getPlan,
+  getProgress,
+  markExerciseDone,
   movePlanExercise,
   updatePlanExercise,
   updateWorkout,
   type AddExerciseRequest,
   type CreatePlanRequest,
+  type DayProgress,
   type Direction,
   type Prescription,
   type TrainingPlan,
   type WorkoutRequest,
 } from "./api";
+
+/**
+ * Ticks of one day for the dashboard. Reloads when the day or the plan changes; without a plan there is nothing
+ * to show. Ticking shows at once and is taken back if the server refuses.
+ */
+export function useDayProgress(
+  token: string | null,
+  enabled: boolean,
+  date: string,
+  plan: TrainingPlan | null,
+  onUnauthorized: () => void,
+) {
+  const [progress, setProgress] = useState<DayProgress | null>(null);
+  const [error, setError] = useState("");
+
+  function fail(cause: unknown, fallback: string) {
+    if (cause instanceof ApiError && cause.status === 401) {
+      onUnauthorized();
+      return;
+    }
+    setError(cause instanceof Error ? cause.message : fallback);
+  }
+
+  useEffect(() => {
+    if (!enabled || !token) return;
+    if (!plan) {
+      setProgress(null);
+      return;
+    }
+
+    let cancelled = false;
+    setError("");
+    getProgress(token, date)
+      .then((loaded) => {
+        if (!cancelled) setProgress(loaded);
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) fail(cause, "Průběh tréninku se nepodařilo načíst.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, token, date, plan]);
+
+  return {
+    progress,
+    error,
+
+    async toggle(itemId: number, done: boolean) {
+      if (!token || !progress) return;
+      const before = progress;
+      setError("");
+      setProgress({
+        ...progress,
+        doneItemIds: done ? [...progress.doneItemIds, itemId] : progress.doneItemIds.filter((id) => id !== itemId),
+      });
+      try {
+        setProgress(await markExerciseDone(token, itemId, date, done));
+      } catch (cause) {
+        setProgress(before);
+        fail(cause, "Cvik se nepodařilo odškrtnout.");
+      }
+    },
+  };
+}
 
 /**
  * The user's plan and every change to it. Loads once enabled.

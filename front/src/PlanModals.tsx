@@ -131,6 +131,7 @@ export function NewPlanModal({
 export function WorkoutModal({
   initial,
   days,
+  takenDays,
   defaultWeekday,
   busy,
   error,
@@ -139,6 +140,8 @@ export function WorkoutModal({
 }: Busy & {
   initial: { name: string; weekday: number; focus: string } | null;
   days: string[];
+  /** Weekdays (1 = Monday) that already have another workout: one workout per day. */
+  takenDays: number[];
   defaultWeekday: number;
   onSubmit: (request: WorkoutRequest) => void;
   onCancel: () => void;
@@ -150,7 +153,7 @@ export function WorkoutModal({
     <Dialog
       eyebrow={initial ? "TRÉNINK" : "VLASTNÍ TRÉNINK"}
       title={initial ? "Upravit trénink" : "Nový trénink"}
-      description={initial ? undefined : "Pojmenuj trénink a vyber den. Cviky přidáš v jeho detailu, ve stejný den můžeš mít tréninků víc."}
+      description={initial ? undefined : "Pojmenuj trénink a vyber den. Na jeden den může být jeden trénink, cviky přidáš v jeho detailu."}
       error={error}
       onCancel={onCancel}
       onSubmit={() => onSubmit({ name, weekday, focus: focus.trim() || null })}
@@ -161,7 +164,7 @@ export function WorkoutModal({
     >
       <label className="modal-field"><span>Název tréninku</span><input autoFocus maxLength={100} onChange={(event) => setName(event.target.value)} placeholder="Např. Full body" required value={name} /></label>
       <div className="modal-field-row">
-        <label className="modal-field"><span>Den</span><select onChange={(event) => setWeekday(Number(event.target.value))} value={weekday}>{days.map((day, index) => <option key={day} value={index + 1}>{day}</option>)}</select></label>
+        <label className="modal-field"><span>Den</span><select onChange={(event) => setWeekday(Number(event.target.value))} value={weekday}>{days.map((day, index) => <option disabled={takenDays.includes(index + 1)} key={day} value={index + 1}>{day}{takenDays.includes(index + 1) ? " (obsazeno)" : ""}</option>)}</select></label>
         <label className="modal-field"><span>Zaměření (nepovinné)</span><input maxLength={200} onChange={(event) => setFocus(event.target.value)} placeholder="Síla, kondice…" value={focus} /></label>
       </div>
     </Dialog>

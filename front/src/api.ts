@@ -373,6 +373,29 @@ export function movePlanExercise(
   return request(`${planPath}/days/${dayId}/exercises/${itemId}/move`, token, json("POST", { direction }));
 }
 
+/** Exercises ticked off on date (ids of plan exercises) and the week of that date: planned workouts and fully ticked ones. */
+export type DayProgress = {
+  date: string;
+  doneItemIds: number[];
+  weekPlanned: number;
+  weekCompleted: number;
+};
+
+const progressPath = "/api/training/progress";
+
+export function getProgress(token: string, date: string): Promise<DayProgress> {
+  return request(`${progressPath}?${new URLSearchParams({ date }).toString()}`, token);
+}
+
+/** Ticks or unticks a plan exercise on a day (its own weekday, not a future one). */
+export function markExerciseDone(token: string, itemId: number, date: string, done: boolean): Promise<DayProgress> {
+  return request(
+    `${progressPath}/${itemId}?${new URLSearchParams({ date }).toString()}`,
+    token,
+    json("PUT", { done }),
+  );
+}
+
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {
   const params = new URLSearchParams({ date });
   return request(`/api/meals?${params.toString()}`, token);

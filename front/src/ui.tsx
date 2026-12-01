@@ -110,15 +110,17 @@ export function Button({
   onClick,
   type = "button",
   disabled = false,
+  title,
 }: {
   children: React.ReactNode;
   className?: string;
   onClick?: () => void;
   type?: "button" | "submit";
   disabled?: boolean;
+  title?: string;
 }) {
   return (
-    <button className={className} disabled={disabled} onClick={onClick} type={type}>
+    <button className={className} disabled={disabled} onClick={onClick} title={title} type={type}>
       {children}
     </button>
   );

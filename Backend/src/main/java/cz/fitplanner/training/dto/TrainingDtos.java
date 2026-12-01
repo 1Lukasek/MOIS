@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -35,12 +36,22 @@ public final class TrainingDtos {
     }
 
     /**
-     * The user's current plan. Workouts are sorted by weekday, then creation. level, goal, daysPerWeek,
+     * The user's current plan. Workouts are sorted by weekday, at most one per day. level, goal, daysPerWeek,
      * workoutMinutes and setup are the settings a generated plan was made from, null on manual plans.
      */
     public record PlanResponse(long id, PlanSource source, Instant createdAt, ExperienceLevel level, Goal goal,
                                Integer daysPerWeek, Integer workoutMinutes, String setup, String setupTitle,
                                List<DayResponse> days) {
+    }
+
+    /**
+     * Exercises ticked off on date (ids of plan exercises) and the progress of the week of that date, Monday to
+     * Sunday: weekPlanned = workouts with exercises, weekCompleted = those with every exercise ticked on their day.
+     */
+    public record ProgressResponse(LocalDate date, List<Long> doneItemIds, int weekPlanned, int weekCompleted) {
+    }
+
+    public record MarkDoneRequest(boolean done) {
     }
 
     /** Settings a plan is generated from. Same meaning as the goals of the profile. */

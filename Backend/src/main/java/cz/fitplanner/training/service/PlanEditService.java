@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Edits of the user's current plan: workouts (several per weekday are fine) and the exercises in them. Works the
+ * Edits of the user's current plan: workouts (at most one per weekday) and the exercises in them. Works the
  * same on generated and manual plans. Deleting a workout or an exercise only hides it, the data stays stored.
  * Every method returns the whole updated plan.
  */
@@ -31,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PlanEditService {
 
-    static final int MAX_WORKOUTS = 28;
     static final int MAX_EXERCISES = 30;
     static final int DEFAULT_REST_SECONDS = 60;
     static final int DEFAULT_TIMED_REST_SECONDS = 45;
@@ -44,9 +43,7 @@ public class PlanEditService {
     @Transactional
     public PlanResponse addDay(long userId, DayRequest request) {
         TrainingPlan plan = plan(userId);
-        if (plan.activeDays().size() >= MAX_WORKOUTS) {
-            throw new ApiException(HttpStatus.CONFLICT, "Plán může mít nejvýše " + MAX_WORKOUTS + " tréninků.");
-        }
+        requireFreeWeekday(plan, request.weekday(), null);
         PlanDay day = new PlanDay();
         day.setPlan(plan);
         day.setDayIndex(plan.getDays().stream().mapToInt(PlanDay::getDayIndex).max().orElse(0) + 1);
@@ -58,7 +55,9 @@ public class PlanEditService {
     @Transactional
     public PlanResponse updateDay(long userId, long dayId, DayRequest request) {
         TrainingPlan plan = plan(userId);
-        applyDay(day(plan, dayId), request);
+        PlanDay day = day(plan, dayId);
+        requireFreeWeekday(plan, request.weekday(), day);
+        applyDay(day, request);
         return respond(plan);
     }
 
@@ -128,6 +127,13 @@ public class PlanEditService {
             ordered.get(to).setSortOrder(order);
         }
         return respond(plan);
+    }
+
+    /** One workout per weekday: the exercises of a day are ticked off one by one. A deleted workout frees its day. */
+    private static void requireFreeWeekday(TrainingPlan plan, int weekday, PlanDay except) {
+        if (plan.activeDays().stream().anyMatch(d -> d != except && d.getWeekday() == weekday)) {
+            throw new ApiException(HttpStatus.CONFLICT, "V tento den už trénink máte.");
+        }
     }
 
     private static void applyDay(PlanDay day, DayRequest request) {
