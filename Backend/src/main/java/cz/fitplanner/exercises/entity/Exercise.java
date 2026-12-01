@@ -16,7 +16,10 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
 
-/** Local copy of a Wger exercise (one translation). Id = Wger exercise id. */
+/**
+ * Local copy of a Wger exercise. Id = Wger exercise id. name = Czech(-English) display name,
+ * nameEn = original Wger English name, description = Czech plain text (English from Wger until translated).
+ */
 @Entity
 @Table(name = "exercise")
 @Getter
@@ -29,6 +32,11 @@ public class Exercise {
 
     @Column(nullable = false)
     private String name;
+
+    private String nameEn;
+
+    /** Fingerprint of the names, descriptions and labels this row was built from; null or outdated triggers a re-sync. */
+    private String catalogVersion;
 
     @Column(columnDefinition = "TEXT")
     private String description;

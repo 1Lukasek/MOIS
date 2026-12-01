@@ -215,6 +215,22 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .library-card h3 { font-size: 12px; }
 .library-card div > span { display: block; margin-top: 4px; color: #7650c6; font-size: 9px; font-weight: 700; }
 .library-card p { margin: 9px 0 0; color: #8c8790; font-size: 9px; line-height: 1.5; }
+.library-card .card-link { position: static; margin-top: 10px; }
+.library-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.library-filters select { min-height: 40px; padding: 0 10px; border: 1px solid #e1dce4; border-radius: 10px; background: #fbfafb; color: #3d3841; font-size: 11px; }
+.library-tags { margin: 9px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; list-style: none; }
+.library-tag { padding: 3px 8px; border-radius: 999px; background: #eee7fc; color: #6a45b8; font-size: 8px; font-weight: 700; }
+.library-status { padding: 24px 0; text-align: center; color: #918c95; font-size: 10px; }
+.library-pager { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #8f8993; font-size: 10px; }
+.library-pager > div { display: flex; gap: 8px; }
+.exercise-detail { padding: 22px; }
+.exercise-detail h2 { margin: 6px 0 18px; font-size: 21px; }
+.exercise-facts { margin-bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.exercise-facts h3, .exercise-description h3 { color: #8f8993; font-size: 10px; }
+.exercise-facts .library-tags { margin-top: 8px; }
+.exercise-facts p { margin: 8px 0 0; color: #8c8790; font-size: 10px; }
+.exercise-description p { max-width: 720px; margin: 8px 0 0; color: #5c5660; font-size: 11px; line-height: 1.6; }
+.exercise-description small { display: block; margin-top: 14px; color: #a39ea7; font-size: 9px; }
 .modal-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: #17131b70; backdrop-filter: blur(3px); }
 .workout-modal { width: min(480px, 100%); padding: 25px; border-radius: 16px; background: white; box-shadow: 0 22px 65px #1c15272e; animation: modalIn .2s ease-out; }
 @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
@@ -425,7 +441,7 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
   .workout-days-grid, .stats-summary { grid-template-columns: 1fr; }
   .history-head { display: none; }.history-row { grid-template-columns: 1.5fr 1fr; padding: 8px 0; }.history-row span:nth-child(n+3) { display: none; }
   .workout-detail-hero { align-items: flex-start; flex-wrap: wrap; }.detail-stats { width: 100%; margin-left: 72px; }
-  .library-header { align-items: stretch; flex-direction: column; }.library-search { width: 100%; }.library-grid { grid-template-columns: 1fr; }
+  .library-header { align-items: stretch; flex-direction: column; }.library-search { width: 100%; }.library-grid { grid-template-columns: 1fr; }.library-filters, .exercise-facts { grid-template-columns: 1fr; }
   .meal-sidebar { grid-template-columns: 1fr; }.meal-detail-row { grid-template-columns: 36px 1fr 18px; }.meal-macros { display: none; }
   .meal-detail-hero { grid-template-columns: 48px 1fr; }.meal-detail-hero > strong { grid-column: 2; }.ingredient-section > div { grid-template-columns: 1fr; }
   .charts-grid, .bottom-stats { grid-template-columns: 1fr; }

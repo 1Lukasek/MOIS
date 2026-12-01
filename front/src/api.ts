@@ -43,11 +43,46 @@ export type CreateMealRequest = {
   amountGrams: number;
 };
 
-type PageResponse<T> = {
+export type PageResponse<T> = {
   items: T[];
   page: number;
   size: number;
   total: number;
+};
+
+/** Category, muscle or equipment of the exercise catalog (names are Czech). */
+export type Named = {
+  id: number;
+  name: string;
+};
+
+export type ExerciseSummary = {
+  id: number;
+  name: string;
+  category: Named | null;
+  muscles: Named[];
+  musclesSecondary: Named[];
+  equipment: Named[];
+};
+
+/** description is plain Czech text (English if not translated yet), one paragraph or list item per line. */
+export type ExerciseDetail = ExerciseSummary & {
+  description: string | null;
+};
+
+export type ExerciseFilters = {
+  categories: Named[];
+  muscles: Named[];
+  equipment: Named[];
+};
+
+export type ExerciseSearch = {
+  q?: string;
+  categoryId?: number | null;
+  muscleId?: number | null;
+  equipmentId?: number | null;
+  page?: number;
+  size?: number;
 };
 
 export class ApiError extends Error {
@@ -135,6 +170,29 @@ export async function searchFoods(
 
 export function getFood(token: string, code: string): Promise<Food> {
   return request(`/api/foods/${encodeURIComponent(code)}`, token);
+}
+
+export function searchExercises(
+  token: string,
+  search: ExerciseSearch,
+): Promise<PageResponse<ExerciseSummary>> {
+  const params = new URLSearchParams({
+    page: String(search.page ?? 0),
+    size: String(search.size ?? 20),
+  });
+  if (search.q?.trim()) params.set("q", search.q.trim());
+  if (search.categoryId != null) params.set("categoryId", String(search.categoryId));
+  if (search.muscleId != null) params.set("muscleId", String(search.muscleId));
+  if (search.equipmentId != null) params.set("equipmentId", String(search.equipmentId));
+  return request(`/api/exercises?${params.toString()}`, token);
+}
+
+export function getExerciseFilters(token: string): Promise<ExerciseFilters> {
+  return request("/api/exercises/filters", token);
+}
+
+export function getExercise(token: string, id: number): Promise<ExerciseDetail> {
+  return request(`/api/exercises/${id}`, token);
 }
 
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {

@@ -64,7 +64,7 @@ public class ExerciseCatalogPrinter implements ApplicationRunner {
 
     private static String muscleNames(Set<Muscle> muscles) {
         return muscles.stream()
-                .map(m -> m.getNameEn() != null && !m.getNameEn().isBlank() ? m.getNameEn() : m.getName())
+                .map(Muscle::getName)
                 .sorted()
                 .collect(Collectors.joining(", "));
     }

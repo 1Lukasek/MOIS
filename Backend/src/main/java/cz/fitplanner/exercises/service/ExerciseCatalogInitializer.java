@@ -7,7 +7,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/** On startup: fill the exercise catalog from Wger if empty. Failure must not stop the app. */
+/** On startup: fill the exercise catalog from Wger if empty or outdated. Failure must not stop the app. */
 @Component
 @Order(1)
 @RequiredArgsConstructor
@@ -19,7 +19,7 @@ public class ExerciseCatalogInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         try {
-            syncService.syncIfEmpty();
+            syncService.syncIfNeeded();
         } catch (RuntimeException ex) {
             log.error("Wger sync failed, catalog stays empty until next startup", ex);
         }

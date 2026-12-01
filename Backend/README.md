@@ -39,7 +39,7 @@ Náhodný secret:
 ### 3. Aplikace
 - spustit `FitPlannerApplication`
 
-Při prvním spuštění se stáhne katalog cviků (Wger). Potraviny se hledají přes Open Food Facts a detail se uloží do místní databáze při prvním použití. LibreTranslate v Compose překládá názvy potravin do češtiny; modely se po prvním stažení uchovají v Docker volume.
+Při prvním spuštění se stáhne katalog cviků (Wger, anglicky) a uloží se česky: názvy cviků z `exercise-names-cs.csv` (česko-anglicky, jak je říkají české weby), svaly, vybavení a kategorie z `CzechNames`. Popisy cviků jsou česky z `exercise-descriptions-cs.csv` (prostý text, cviky bez překladu zůstávají anglicky). Katalog se stáhne znovu, pokud je prázdný nebo se změnily názvy, popisy či popisky (otisk `catalog_version`). Potraviny se hledají přes Open Food Facts a detail se uloží do místní databáze při prvním použití. LibreTranslate v Compose překládá názvy potravin do češtiny; modely se po prvním stažení uchovají v Docker volume.
 
 ### Jídelníček a potraviny
 - `GET /api/foods?q=...` hledá přes Open Food Facts Search API s preferencí češtiny a angličtiny; názvy bez české lokalizace překládá lokální LibreTranslate. Kvůli limitu Open Food Facts se hledání odesílá až po potvrzení dotazu.
