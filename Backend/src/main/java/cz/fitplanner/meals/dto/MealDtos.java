@@ -3,6 +3,8 @@ package cz.fitplanner.meals.dto;
 import cz.fitplanner.meals.entity.MealType;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -21,6 +23,12 @@ public final class MealDtos {
             @NotNull LocalTime time,
             @NotBlank @Size(max = 64) String foodCode,
             @NotNull @DecimalMin("1.00") @DecimalMax("5000.00") BigDecimal amountGrams) {
+    }
+
+    public record ApplyMealPlanRequest(
+            @NotBlank @Size(max = 64) String preset,
+            @NotNull LocalDate date,
+            @Min(1) @Max(8) Integer mealsPerDay) {
     }
 
     public record MealResponse(

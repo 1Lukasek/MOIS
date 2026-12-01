@@ -9,6 +9,7 @@ import {
   getFood,
   getGoals,
   getMeals,
+  getNutritionTargets,
   saveGoals,
   searchExercises,
   searchFoods,
@@ -20,6 +21,7 @@ import {
   type FoodSearchResult,
   type MealEntry,
   type MealType,
+  type NutritionTargets,
   type PageResponse,
   type PlanExercise,
   type TrainingPlan,
@@ -27,6 +29,9 @@ import {
 import { Button, Icon, type IconName } from "./ui";
 import { GoalsFields, defaultGoals, goalLabels, levelLabels, toDraft, toGoals, type GoalsDraft } from "./goals";
 import { ConfirmModal, ExerciseModal, NewPlanModal, SavePlanModal, WorkoutModal } from "./PlanModals";
+import DietSettings from "./DietSettings";
+import MealPlanPanel from "./MealPlanPanel";
+import PersonalSettings from "./PersonalSettings";
 import { useDayProgress, useTrainingPlan } from "./plans";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
@@ -196,7 +201,7 @@ const pageCopy: Record<Page, { eyebrow: string; title: string; subtitle: string 
   meals: {
     eyebrow: "JÍDELNÍČEK",
     title: "Výživa na míru",
-    subtitle: "Denní cíl 2 600 kcal pro zdravé nabírání svalů.",
+    subtitle: "Denní cíle podle tvého profilu.",
   },
   stats: {
     eyebrow: "TVŮJ PROGRES",
@@ -233,7 +238,7 @@ const statisticsMonths = [
   end: new Date(2023, 10 + index, 16),
 }));
 
-function Statistics() {
+function Statistics({ nutritionTargets }: { nutritionTargets: NutritionTargets | null }) {
   const [period, setPeriod] = useState<1 | 3 | 12>(1);
   const rows = statisticsMonths.slice(-period);
   const latest = rows[rows.length - 1];
@@ -253,6 +258,7 @@ function Statistics() {
   const start = new Date(latest.end.getFullYear(), latest.end.getMonth() - period, 16);
   const weightChange = latest.weight - startingWeight;
   const benchChange = latest.bench - startingBench;
+  const averageCalories = Math.round(total.calories / rows.length);
   const points = period === 1
     ? [0, .25, .5, .75, 1].map((fraction) => ({
         weight: startingWeight + weightChange * fraction,
@@ -270,7 +276,9 @@ function Statistics() {
     ["Hmotnost", `${format(latest.weight)} kg`, `${signed(weightChange)} kg za období`, "green"],
     ["Tréninky", format(total.completed), `z ${total.planned} naplánovaných`, "purple"],
     ["Celkový objem", `${format(total.volume)} kg`, `Ø ${format(Math.round(total.volume / total.completed))} kg / trénink`, "orange"],
-    ["Průměrný příjem", `${format(Math.round(total.calories / rows.length))} kcal`, `${Math.round(total.calories / rows.length / 2600 * 100)} % cíle`, "blue"],
+    ["Průměrný příjem", `${format(averageCalories)} kcal`, nutritionTargets
+      ? `${Math.round(averageCalories / nutritionTargets.kcal * 100)} % cíle`
+      : "Denní cíl nedostupný", "blue"],
   ];
 
   return (
@@ -451,13 +459,13 @@ function AutoSettingsPanel({ section, children }: { section: string; children: R
 
 const darkThemeClasses = [
   "bg-[#141218]! text-slate-100 [&_*]:border-[#433c4e]!",
-  "[&_:is(.panel,.metric-card,.stat-card,.week-strip,.workout-day-card,.workout-modal,.assistant-drawer)]:bg-[#211d28]!",
+  "[&_:is(.panel,.metric-card,.stat-card,.week-strip,.workout-day-card,.workout-modal,.assistant-drawer,.meal-plan-generator-panel)]:bg-[#211d28]!",
   "[&_:is(.plan-overview,.workout-detail-hero)]:bg-none!",
   "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.settings-actions,.quiet-hours)]:bg-[#2b2534]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
   "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
   "[&_:is(.donut,.calorie-ring)]:after:bg-[#211d28]!",
-  "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span)]:text-slate-100!",
+  "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span,.meal-plan-generator-controls_label)]:text-slate-100!",
   "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.chart-y,.chart-labels,.legend,.bar-chart_span,.text-slate-600,.text-slate-700)]:text-slate-300!",
   "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action,.pick-banner,.library-card_div>span,.library-tag)]:text-violet-300!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
@@ -494,6 +502,8 @@ function readAuthSession(): AuthSession | null {
 
 function App() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(readAuthSession);
+  const [nutritionTargets, setNutritionTargets] = useState<NutritionTargets | null>(null);
+  const [nutritionTargetError, setNutritionTargetError] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("fitplanner-theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
@@ -613,6 +623,10 @@ function App() {
       ),
     [dayMeals],
   );
+  const calorieGoal = nutritionTargets?.kcal ?? null;
+  const calorieProgress = calorieGoal
+    ? Math.min(100, dayNutrition.kcal / calorieGoal * 100)
+    : 0;
   const selectedDateLabel = new Intl.DateTimeFormat("cs-CZ", {
     day: "numeric",
     month: "long",
@@ -650,6 +664,35 @@ function App() {
       cancelled = true;
     };
   }, [authSession, selectedDay]);
+
+  useEffect(() => {
+    if (!authSession || !["dashboard", "meals", "stats"].includes(activePage)) {
+      setNutritionTargets(null);
+      setNutritionTargetError("");
+      return;
+    }
+
+    let cancelled = false;
+    setNutritionTargets(null);
+    setNutritionTargetError("");
+    getNutritionTargets(authSession.token)
+      .then((targets) => {
+        if (!cancelled) setNutritionTargets(targets);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          signOut();
+          return;
+        }
+        setNutritionTargetError(cause instanceof Error
+          ? cause.message
+          : "Denní nutriční cíl se nepodařilo načíst.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession, activePage]);
 
   useEffect(() => {
     if (!foodDatabaseOpen || !authSession) return;
@@ -1068,7 +1111,13 @@ function App() {
           <div>
             <p className="eyebrow">{pageCopy[activePage].eyebrow}</p>
             <h1>{pageCopy[activePage].title}</h1>
-            <p className="subtitle">{activePage === "workouts" && plan ? planSummary(plan) : activePage === "dashboard" ? dashboardSubtitle : pageCopy[activePage].subtitle}</p>
+            <p className="subtitle">{activePage === "workouts" && plan
+              ? planSummary(plan)
+              : activePage === "dashboard"
+                ? dashboardSubtitle
+                : activePage === "meals" && nutritionTargets
+                  ? `Denní cíl ${nutritionTargets.kcal.toLocaleString("cs-CZ")} kcal podle tvého profilu.`
+                  : pageCopy[activePage].subtitle}</p>
           </div>
           <div className="top-actions">
             <Button className="search-button"><Icon name="search" size={18} /><span>Hledat</span><kbd>⌘ K</kbd></Button>
@@ -1184,15 +1233,16 @@ function App() {
                 <Button className="more-button">•••</Button>
               </div>
               <div className="calorie-summary">
-                <div className="calorie-ring" style={{ background: `conic-gradient(#8c5cf6 0 ${Math.min(100, dayNutrition.kcal / 2600 * 100)}%, #ede8f5 ${Math.min(100, dayNutrition.kcal / 2600 * 100)}% 100%)` }}>
-                  <span><strong>{Math.round(dayNutrition.kcal).toLocaleString("cs-CZ")}</strong><small>z 2 600 kcal</small></span>
+                <div className="calorie-ring" style={{ background: `conic-gradient(#8c5cf6 0 ${calorieProgress}%, #ede8f5 ${calorieProgress}% 100%)` }}>
+                  <span><strong>{Math.round(dayNutrition.kcal).toLocaleString("cs-CZ")}</strong><small>{calorieGoal ? `z ${calorieGoal.toLocaleString("cs-CZ")} kcal` : "cíl nedostupný"}</small></span>
                 </div>
                 <div className="macro-list">
-                  <div><span><i className="protein" />Bílkoviny</span><strong>{Math.round(dayNutrition.protein)} <small>/ 160 g</small></strong></div>
-                  <div><span><i className="carbs" />Sacharidy</span><strong>{Math.round(dayNutrition.carbs)} <small>/ 300 g</small></strong></div>
-                  <div><span><i className="fats" />Tuky</span><strong>{Math.round(dayNutrition.fat)} <small>/ 75 g</small></strong></div>
+                  <div><span><i className="protein" />Bílkoviny</span><strong>{Math.round(dayNutrition.protein)} <small>/ {nutritionTargets?.proteinG ?? "—"} g</small></strong></div>
+                  <div><span><i className="carbs" />Sacharidy</span><strong>{Math.round(dayNutrition.carbs)} <small>/ {nutritionTargets?.carbsG ?? "—"} g</small></strong></div>
+                  <div><span><i className="fats" />Tuky</span><strong>{Math.round(dayNutrition.fat)} <small>/ {nutritionTargets?.fatG ?? "—"} g</small></strong></div>
                 </div>
               </div>
+              {nutritionTargetError && <p className="no-food-results" role="status">{nutritionTargetError}</p>}
               <div className="meal-list">
                 {dayMeals.slice(0, 4).map((meal, index) => (
                   <div className="meal-row" key={meal.id}>
@@ -1485,6 +1535,16 @@ function App() {
                       <div><span className="section-label">{dateLabel} {selectedDateLabel}</span><h2>{selectedDay === today ? "Dnešní jídla" : "Naplánovaná jídla"}</h2></div>
                       <Button className="accent-button" onClick={openFoodSearch}><Icon name="plus" size={16} /> Přidat jídlo</Button>
                     </div>
+                    <MealPlanPanel
+                      date={selectedDay}
+                      onApplied={(entries) => {
+                        setMealEntries((current) => [...current, ...entries].sort((a, b) => a.time.localeCompare(b.time)));
+                        setSelectedMeal(null);
+                        setMealError("");
+                      }}
+                      onUnauthorized={signOut}
+                      token={authSession.token}
+                    />
                     {mealError && <p className="no-food-results text-red-700" role="alert">{mealError}</p>}
                     {mealLoading && <p className="no-food-results" role="status">Načítám jídelníček…</p>}
                     {!mealLoading && dayMeals.map((meal, index) => (
@@ -1501,14 +1561,15 @@ function App() {
               </div>
               <aside className="meal-sidebar">
                 <article className="panel goal-card">
-                  <span className="section-label">DENNÍ CÍL</span><h2>2 600 kcal</h2>
-                  <div className="goal-progress"><i /></div>
-                  <div className="goal-numbers"><span><strong>{Math.round(dayNutrition.kcal)}</strong> naplánováno</span><span><strong>{Math.max(0, Math.round(2600 - dayNutrition.kcal))}</strong> zbývá</span></div>
+                  <span className="section-label">DENNÍ CÍL</span><h2>{calorieGoal ? `${calorieGoal.toLocaleString("cs-CZ")} kcal` : "Nedostupný"}</h2>
+                  <div className="goal-progress"><i style={{ width: `${calorieProgress}%` }} /></div>
+                  <div className="goal-numbers"><span><strong>{Math.round(dayNutrition.kcal)}</strong> naplánováno</span><span><strong>{calorieGoal ? Math.max(0, Math.round(calorieGoal - dayNutrition.kcal)) : "—"}</strong> zbývá</span></div>
                   {[
-                    ["Bílkoviny", dayNutrition.protein, 160, "protein"],
-                    ["Sacharidy", dayNutrition.carbs, 300, "carbs"],
-                    ["Tuky", dayNutrition.fat, 75, "fats"],
-                  ].map((macro) => <div className="macro-progress" key={macro[0]}><span>{macro[0]}<strong>{Number(macro[1]).toFixed(1)} / {macro[2]} g</strong></span><div><i className={String(macro[3])} style={{ width: `${Math.min(100, Number(macro[1]) / Number(macro[2]) * 100)}%` }} /></div></div>)}
+                    ["Bílkoviny", dayNutrition.protein, nutritionTargets?.proteinG ?? null, "protein"],
+                    ["Sacharidy", dayNutrition.carbs, nutritionTargets?.carbsG ?? null, "carbs"],
+                    ["Tuky", dayNutrition.fat, nutritionTargets?.fatG ?? null, "fats"],
+                  ].map((macro) => <div className="macro-progress" key={macro[0]}><span>{macro[0]}<strong>{Number(macro[1]).toFixed(1)} / {macro[2] ?? "—"} g</strong></span><div><i className={String(macro[3])} style={{ width: `${macro[2] ? Math.min(100, Number(macro[1]) / Number(macro[2]) * 100) : 0}%` }} /></div></div>)}
+                  {nutritionTargetError && <p className="no-food-results" role="status">{nutritionTargetError}</p>}
                 </article>
                 <article className="panel food-search-card">
                   <span className="metric-icon orange"><Icon name="search" /></span>
@@ -1522,7 +1583,7 @@ function App() {
           </section>
         )}
 
-        {activePage === "stats" && <Statistics />}
+        {activePage === "stats" && <Statistics nutritionTargets={nutritionTargets} />}
 
         {activePage === "ai" && (
           <section className="page-content ai-page">
@@ -1585,46 +1646,12 @@ function App() {
                   </div>
                   <p className="mt-3 text-sm text-slate-600" role="status">{themeMessage || "Volba vzhledu se ukládá automaticky v tomto prohlížeči."}</p>
                 </article>
-                {settingsTab === "profile" && (
-                  <AutoSettingsPanel section="profile">
-                    <div className="settings-heading"><div><h2>Osobní údaje</h2><p>Tyto údaje používáme k výpočtu tvého plánu a doporučení.</p></div></div>
-                    <div className="profile-editor">
-                      <span className="settings-avatar">JN</span>
-                      <div><strong>Profilová fotografie</strong><small>PNG nebo JPG, maximálně 5 MB</small></div>
-                      <Button className="outline-small">Změnit fotografii</Button>
-                    </div>
-                    <div className="form-grid">
-                      <label><span>Jméno</span><input defaultValue="Jan" /></label>
-                      <label><span>Příjmení</span><input defaultValue="Novák" /></label>
-                      <label className="form-wide"><span>E-mailová adresa</span><input defaultValue="jan.novak@example.com" type="email" /></label>
-                      <label><span>Datum narození</span><input defaultValue="1996-04-12" type="date" /></label>
-                      <label><span>Pohlaví</span><select defaultValue="male"><option value="male">Muž</option><option value="female">Žena</option><option value="other">Jiné</option></select></label>
-                      <label><span>Výška</span><div className="unit-input"><input defaultValue="184" inputMode="numeric" /><small>cm</small></div></label>
-                      <label><span>Aktuální hmotnost</span><div className="unit-input"><input defaultValue="82.4" inputMode="decimal" /><small>kg</small></div></label>
-                    </div>
-                  </AutoSettingsPanel>
-                )}
+                {settingsTab === "profile" && authSession && <PersonalSettings token={authSession.token} onUnauthorized={signOut} />}
 
                 {settingsTab === "goals" && authSession && <GoalsSettings token={authSession.token} onUnauthorized={signOut} />}
 
                 {settingsTab === "nutrition" && (
-                  <AutoSettingsPanel section="nutrition">
-                    <div className="settings-heading"><div><h2>Stravovací preference</h2><p>Pomoz nám sestavit jídelníček, který ti opravdu vyhovuje.</p></div></div>
-                    <div className="nutrition-target">
-                      <span className="metric-icon orange"><Icon name="food" /></span>
-                      <div><strong>Automaticky vypočítaný denní cíl</strong><small>Podle cíle, hmotnosti a aktivity</small></div>
-                      <strong>2 600 kcal</strong>
-                    </div>
-                    <div className="form-grid settings-form-gap">
-                      <label><span>Typ stravování</span><select defaultValue="standard"><option value="standard">Bez omezení</option><option>Vegetariánské</option><option>Veganské</option><option>Low carb</option></select></label>
-                      <label><span>Počet jídel denně</span><select defaultValue="5"><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-                      <label className="form-wide"><span>Alergie a potraviny, kterým se chceš vyhnout</span><input placeholder="Např. arašídy, laktóza…" /></label>
-                    </div>
-                    <fieldset className="choice-section equipment">
-                      <legend>Preferované zdroje bílkovin</legend>
-                      <div className="chip-options">{["Kuřecí maso", "Ryby", "Hovězí maso", "Vejce", "Mléčné výrobky", "Luštěniny"].map((item, index) => <label key={item}><input defaultChecked={[0, 1, 3, 4].includes(index)} type="checkbox" /><span><Icon name="check" size={12} />{item}</span></label>)}</div>
-                    </fieldset>
-                  </AutoSettingsPanel>
+                  authSession && <DietSettings token={authSession.token} onUnauthorized={signOut} />
                 )}
 
                 {settingsTab === "notifications" && (

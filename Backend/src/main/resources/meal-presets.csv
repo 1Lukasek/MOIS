@@ -1,0 +1,8 @@
+# preset_id;name;description;goal;diet;default_meals_per_day;meal_types;calorie_shares;focus_tags
+balanced;Vyvážený jídelníček;Pestrá kombinace běžných jídel s rovnoměrným rozložením energie.;*;ANY;4;BREAKFAST,SNACK,LUNCH,DINNER;0.25,0.10,0.40,0.25;
+weight_loss;Redukční režim;Výběr jídel pro denní cíl nastavený v profilu. Nejde o léčebnou dietu.;WEIGHT_LOSS;ANY;5;BREAKFAST,SNACK,LUNCH,SNACK,DINNER;0.25,0.10,0.30,0.10,0.25;HIGH_PROTEIN
+muscle_gain;Nabírání svalů;Jídla s předností pro vydatné porce a zdroje bílkovin.;MUSCLE_GAIN;ANY;5;BREAKFAST,SNACK,LUNCH,SNACK,DINNER;0.25,0.10,0.30,0.10,0.25;HIGH_PROTEIN
+vegetarian;Vegetariánský;Bez masa a ryb, s možností vajec a mléčných výrobků.;*;VEGETARIAN;4;BREAKFAST,SNACK,LUNCH,DINNER;0.25,0.10,0.40,0.25;
+vegan;Rostlinný;Pouze rostlinné suroviny.;*;VEGAN;4;BREAKFAST,SNACK,LUNCH,DINNER;0.25,0.10,0.40,0.25;
+budget;Úsporný;Jídla upřednostňující cenově dostupné základní suroviny.;*;ANY;4;BREAKFAST,SNACK,LUNCH,DINNER;0.25,0.10,0.40,0.25;BUDGET
+low_carb;Low carb;Jídla s nízkým obsahem sacharidů, vhodná pro nastavení Low carb.;*;LOW_CARB;4;BREAKFAST,SNACK,LUNCH,DINNER;0.25,0.10,0.40,0.25;HIGH_PROTEIN

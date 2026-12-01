@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
 
-/** Local copy of an Open Food Facts product. Id = barcode. Nutrition values per 100 g. */
+/** Cached product or curated recipe serving. Id = barcode or internal code; nutrition values per 100 g. */
 @Entity
 @Table(name = "food")
 @Getter

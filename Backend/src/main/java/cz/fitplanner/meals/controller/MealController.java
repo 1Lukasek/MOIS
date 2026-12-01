@@ -1,8 +1,10 @@
 package cz.fitplanner.meals.controller;
 
 import cz.fitplanner.auth.security.CurrentUser;
+import cz.fitplanner.meals.dto.MealDtos.ApplyMealPlanRequest;
 import cz.fitplanner.meals.dto.MealDtos.CreateMealRequest;
 import cz.fitplanner.meals.dto.MealDtos.MealResponse;
+import cz.fitplanner.meals.service.MealPlanGenerator;
 import cz.fitplanner.meals.service.MealService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -27,6 +29,30 @@ import org.springframework.web.bind.annotation.RestController;
 public class MealController {
 
     private final MealService mealService;
+    private final MealPlanGenerator mealPlanGenerator;
+
+    @GetMapping("/presets")
+    public List<MealPlanGenerator.PresetSummary> presets() {
+        return mealPlanGenerator.presets();
+    }
+
+    @GetMapping("/plan")
+    public MealPlanGenerator.Plan plan(
+            Authentication authentication,
+            @RequestParam String preset,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Integer mealsPerDay) {
+        return mealService.generatePlan(CurrentUser.id(authentication), preset,
+                date == null ? LocalDate.now() : date, mealsPerDay);
+    }
+
+    @PostMapping("/plan")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<MealResponse> applyPlan(
+            Authentication authentication,
+            @Valid @RequestBody ApplyMealPlanRequest request) {
+        return mealService.applyGeneratedPlan(CurrentUser.id(authentication), request);
+    }
 
     @GetMapping
     public List<MealResponse> forDate(

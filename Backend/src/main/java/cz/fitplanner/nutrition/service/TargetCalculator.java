@@ -18,14 +18,24 @@ final class TargetCalculator {
 
     static NutritionTargets calculate(Gender gender, int age, int heightCm, double weightKg,
                                       Goal goal, int workoutsPerWeek) {
-        double bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (gender == Gender.MALE ? 5 : -161);
+        // OTHER uses the midpoint of the male and female Mifflin-St Jeor constants.
+        double genderOffset = switch (gender) {
+            case MALE -> 5;
+            case FEMALE -> -161;
+            case OTHER -> -78;
+        };
+        double bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + genderOffset;
         double tdee = bmr * (1.2 + 0.05 * Math.min(workoutsPerWeek, 7));
         double goalFactor = switch (goal) {
             case MUSCLE_GAIN -> 1.10;
             case WEIGHT_LOSS -> 0.80;
             case MAINTENANCE, FITNESS -> 1.0;
         };
-        int safeMinimum = gender == Gender.MALE ? 1500 : 1200;
+        int safeMinimum = switch (gender) {
+            case MALE -> 1500;
+            case FEMALE -> 1200;
+            case OTHER -> 1350;
+        };
         int kcal = Math.max(safeMinimum, (int) (Math.round(tdee * goalFactor / 10.0) * 10));
 
         double proteinPerKg = switch (goal) {

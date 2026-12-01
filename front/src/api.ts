@@ -3,6 +3,18 @@ export type AuthSession = {
   expiresAt: string;
 };
 
+export type ProfileGender = "MALE" | "FEMALE" | "OTHER";
+
+export type ProfilePersonal = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  birthDate: string | null;
+  gender: ProfileGender | null;
+  heightCm: number | null;
+  weightKg: number | null;
+};
+
 export type FoodSearchResult = {
   code: string;
   name: string;
@@ -19,6 +31,62 @@ export type Food = FoodSearchResult & {
 };
 
 export type MealType = "BREAKFAST" | "SNACK" | "LUNCH" | "DINNER";
+
+export type ProfileDiet = {
+  dietType: string | null;
+  mealsPerDay: number | null;
+  allergies: string[];
+  avoidedFoods: string[];
+  preferredProteins: string[];
+};
+
+export type MealPlanPreset = {
+  id: string;
+  name: string;
+  description: string;
+  goal: Goal | null;
+  diet: string;
+  defaultMealsPerDay: number;
+};
+
+export type MealPlanNutrition = {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+};
+
+export type NutritionTargets = {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+};
+
+export type GeneratedMealPlan = {
+  presetId: string;
+  presetName: string;
+  date: string;
+  target: { kcal: number; proteinG: number; carbsG: number; fatG: number };
+  meals: {
+    order: number;
+    mealType: MealType;
+    recipeId: string;
+    name: string;
+    description: string;
+    preparationMinutes: number;
+    ingredients: {
+      foodId: string;
+      name: string;
+      grams: number;
+      allergens: string[];
+      nutrition: MealPlanNutrition;
+    }[];
+    nutrition: MealPlanNutrition;
+  }[];
+  total: MealPlanNutrition;
+};
 
 export type MealEntry = {
   id: number;
@@ -336,11 +404,37 @@ export function getGoals(token: string): Promise<ProfileGoals> {
   return request<{ goals: ProfileGoals }>("/api/profile", token).then((profile) => profile.goals);
 }
 
+export function getNutritionTargets(token: string): Promise<NutritionTargets> {
+  return request("/api/nutrition/targets", token);
+}
+
+export function getPersonalSettings(token: string): Promise<ProfilePersonal> {
+  return request<{ personal: ProfilePersonal }>("/api/profile", token).then((profile) => profile.personal);
+}
+
+export function savePersonalSettings(token: string, personal: ProfilePersonal): Promise<ProfilePersonal> {
+  return request<{ personal: ProfilePersonal }>("/api/profile/personal", token, json("PUT", personal))
+    .then((profile) => profile.personal);
+}
+
 export function saveGoals(token: string, goals: ProfileGoals): Promise<ProfileGoals> {
   return request<{ goals: ProfileGoals }>("/api/profile/goals", token, {
     method: "PUT",
     body: JSON.stringify(goals),
   }).then((profile) => profile.goals);
+}
+
+export function getDietSettings(token: string): Promise<ProfileDiet> {
+  return request<{ diet: ProfileDiet }>("/api/profile", token).then((profile) => profile.diet);
+}
+
+export function saveDietSettings(token: string, diet: ProfileDiet): Promise<ProfileDiet> {
+  return request<{ diet: ProfileDiet }>("/api/profile/diet", token, json("PUT", diet))
+    .then((profile) => profile.diet);
+}
+
+export function getFoodAllergens(token: string): Promise<string[]> {
+  return request("/api/foods/allergens", token);
 }
 
 const planPath = "/api/training/plan";
@@ -466,6 +560,26 @@ export function clearProgress(token: string, date: string): Promise<DayProgress>
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {
   const params = new URLSearchParams({ date });
   return request(`/api/meals?${params.toString()}`, token);
+}
+
+export function getMealPlanPresets(token: string): Promise<MealPlanPreset[]> {
+  return request("/api/meals/presets", token);
+}
+
+export function generateMealPlan(
+  token: string,
+  requestOptions: { preset: string; date: string; mealsPerDay?: number },
+): Promise<GeneratedMealPlan> {
+  const params = new URLSearchParams({ preset: requestOptions.preset, date: requestOptions.date });
+  if (requestOptions.mealsPerDay != null) params.set("mealsPerDay", String(requestOptions.mealsPerDay));
+  return request(`/api/meals/plan?${params.toString()}`, token);
+}
+
+export function applyMealPlan(
+  token: string,
+  requestBody: { preset: string; date: string; mealsPerDay?: number },
+): Promise<MealEntry[]> {
+  return request("/api/meals/plan", token, json("POST", requestBody));
 }
 
 export function createMeal(

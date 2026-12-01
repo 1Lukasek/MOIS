@@ -1,0 +1,36 @@
+# Recipe metadata. Ingredient weights in meal-recipe-ingredients.csv represent one serving.
+# recipe_id;meal_type;name;description;preparation_minutes;tags
+oatmeal_banana;BREAKFAST;Ovesná kaše s banánem;Teplá kaše z vloček a mléka s čerstvým banánem.;10;QUICK+BUDGET
+yogurt_blueberry;BREAKFAST;Jogurtová miska s borůvkami;Řecký jogurt s borůvkami a chia semínky.;5;QUICK+HIGH_PROTEIN
+egg_spinach_toast;BREAKFAST;Vejce se špenátem a chlebem;Míchaná vejce se špenátem a celozrnným chlebem.;12;HIGH_PROTEIN+BUDGET
+tofu_breakfast;BREAKFAST;Tofu se špenátem a rajčetem;Lehce opečené tofu se zeleninou a celozrnným chlebem.;15;VEGAN+HIGH_PROTEIN
+tofu_spinach_breakfast;BREAKFAST;Tofu se špenátem;Tofu se špenátem a rajčetem bez pečiva.;12;VEGAN+HIGH_PROTEIN+LOW_CARB
+chickpea_quinoa_breakfast;BREAKFAST;Cizrna s quinoou a špenátem;Rostlinná snídaňová miska z cizrny, quinoy a zeleniny.;12;VEGAN+BUDGET
+skyr_apple_oats;BREAKFAST;Skyr s jablkem a vločkami;Skyr, jablko a ovesné vločky jako rychlá snídaně.;5;QUICK+HIGH_PROTEIN+BUDGET
+cottage_egg_spinach;BREAKFAST;Vejce s cottage a špenátem;Sytá snídaně s vejcem, cottage sýrem a listovým špenátem.;12;HIGH_PROTEIN+LOW_CARB
+banana_skyr;SNACK;Banán se skyrem;Jednoduchá svačina s bílkovinami ze skyru.;3;QUICK+HIGH_PROTEIN+BUDGET
+cottage_apple;SNACK;Cottage s jablkem;Cottage cheese a čerstvé jablko.;3;QUICK+HIGH_PROTEIN
+hummus_bread;SNACK;Hummus s celozrnným chlebem;Hummus podávaný s celozrnným chlebem.;3;QUICK+VEGAN+BUDGET
+almond_blueberry;SNACK;Mandle s borůvkami;Ovoce doplněné malou porcí mandlí.;2;VEGAN
+chickpea_tomato;SNACK;Cizrnový salát s rajčetem;Cizrna s rajčetem a olivovým olejem.;8;VEGAN+BUDGET
+cottage_almonds;SNACK;Cottage s mandlemi;Cottage cheese s malou porcí mandlí.;3;HIGH_PROTEIN+LOW_CARB
+chicken_rice_broccoli;LUNCH;Kuře s rýží a brokolicí;Kuřecí prso s rýží a dušenou brokolicí.;25;HIGH_PROTEIN+BUDGET
+salmon_potato_spinach;LUNCH;Losos s bramborami a špenátem;Pečený losos s vařenými bramborami a špenátem.;30;HIGH_PROTEIN
+lentil_tomato_rice;LUNCH;Čočka na rajčatech s rýží;Sytý rostlinný oběd z čočky, rajčat a rýže.;25;VEGAN+BUDGET
+tofu_quinoa_broccoli;LUNCH;Tofu s quinoou a brokolicí;Tofu, quinoa a brokolice jako rostlinný zdroj bílkovin.;25;VEGAN+HIGH_PROTEIN
+tofu_broccoli_lunch;LUNCH;Tofu s brokolicí a špenátem;Rostlinné tofu se zeleninou, bez obilovin.;20;VEGAN+HIGH_PROTEIN+LOW_CARB
+chickpea_quinoa;LUNCH;Cizrna s quinoou a špenátem;Miska z cizrny, quinoy, špenátu a rajčat.;20;VEGAN
+chicken_pasta_tomato;LUNCH;Kuřecí těstoviny s rajčaty;Celozrnné těstoviny s kuřetem a rajčaty.;25;HIGH_PROTEIN+BUDGET
+bean_rice_bowl;LUNCH;Fazolová miska s rýží;Fazole, rýže a rajče s olivovým olejem.;15;VEGAN+BUDGET
+egg_potato_spinach;LUNCH;Brambory s vejcem a špenátem;Vařené brambory se špenátem a vejcem.;20;VEGETARIAN+BUDGET
+chicken_broccoli_lunch;LUNCH;Kuře s brokolicí a špenátem;Kuřecí prso se zeleninou jako jídlo s nízkým obsahem sacharidů.;20;HIGH_PROTEIN+LOW_CARB
+beef_broccoli_lunch;LUNCH;Hovězí s brokolicí;Libové hovězí maso s brokolicí a špenátem.;20;HIGH_PROTEIN+LOW_CARB
+chicken_potato_broccoli;DINNER;Kuře s bramborami a brokolicí;Kuřecí prso s bramborami a zeleninou.;25;HIGH_PROTEIN+BUDGET
+salmon_rice_spinach;DINNER;Losos s rýží a špenátem;Losos s rýží a krátce podušeným špenátem.;25;HIGH_PROTEIN
+tofu_rice_vegetables;DINNER;Tofu s rýží a zeleninou;Tofu s rýží, brokolicí a rajčetem.;20;VEGAN+HIGH_PROTEIN+BUDGET
+lentil_pasta;DINNER;Čočkové těstoviny s rajčaty;Čočka a celozrnné těstoviny v rajčatové omáčce.;25;VEGAN+BUDGET
+chickpea_potato_spinach;DINNER;Cizrna s bramborami a špenátem;Teplá rostlinná večeře z cizrny a zeleniny.;25;VEGAN+BUDGET
+egg_tomato_toast;DINNER;Vejce s rajčaty a chlebem;Vejce a rajčata s celozrnným chlebem.;15;VEGETARIAN+BUDGET
+salmon_broccoli_dinner;DINNER;Losos s brokolicí a špenátem;Losos se zeleninovou přílohou s nízkým obsahem sacharidů.;25;HIGH_PROTEIN+LOW_CARB
+tofu_broccoli_dinner;DINNER;Tofu s brokolicí a špenátem;Rostlinná večeře z tofu a zeleniny.;20;VEGAN+HIGH_PROTEIN+LOW_CARB
+beef_broccoli_dinner;DINNER;Hovězí s brokolicí a špenátem;Libové hovězí maso se zeleninovou přílohou.;20;HIGH_PROTEIN+LOW_CARB
