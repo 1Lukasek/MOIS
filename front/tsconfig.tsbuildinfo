@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/authscreen.tsx","./src/historytable.tsx","./src/planmodals.tsx","./src/api.ts","./src/goals.tsx","./src/history.ts","./src/main.tsx","./src/plans.ts","./src/ui.tsx","./src/vite-env.d.ts","./vite.config.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/authscreen.tsx","./src/historytable.tsx","./src/planmodals.tsx","./src/api.ts","./src/goals.tsx","./src/history.ts","./src/main.tsx","./src/plans.ts","./src/sets.tsx","./src/ui.tsx","./src/vite-env.d.ts","./vite.config.ts"],"version":"5.9.3"}

@@ -1,18 +1,23 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   getGoals,
+  getLastSets,
   getLibrary,
   removeFromLibrary,
   type CreatePlanRequest,
   type ExerciseKind,
+  type LastSets,
   type Library,
+  type LoggedSet,
   type PlanExercise,
   type PlanSummary,
   type Prescription,
   type PreviousPlan,
+  type SetInput,
   type WorkoutRequest,
 } from "./api";
 import { GoalsFields, defaultGoals, goalLabels, toDraft, toSettings, type GoalsDraft } from "./goals";
+import { formatSets } from "./sets";
 import { Button, Icon } from "./ui";
 
 type Busy = { busy: boolean; error: string };
@@ -460,6 +465,140 @@ export function ExerciseModal({
           <label className="modal-field"><span>Délka (min)</span><input max={180} min={1} onChange={(event) => setMinutes(event.target.value)} required type="number" value={minutes} /></label>
         </div>
       )}
+    </Dialog>
+  );
+}
+
+type SetRow = { reps: string; weight: string };
+
+const rowsOf = (sets: { reps: number; weightKg: number | null }[]): SetRow[] =>
+  sets.map((set) => ({ reps: String(set.reps), weight: set.weightKg == null ? "" : String(set.weightKg) }));
+
+/**
+ * Logs the sets of an exercise: the reps and weight of each. It starts from what was logged here, otherwise from what
+ * was done the last time, otherwise from the plan. Saving also ticks the exercise off.
+ */
+export function SetsModal({
+  token,
+  exerciseId,
+  date,
+  exerciseName,
+  prescription,
+  plannedSets,
+  plannedReps,
+  current,
+  error,
+  onSubmit,
+  onCancel,
+}: {
+  token: string;
+  exerciseId: number;
+  date: string;
+  exerciseName: string;
+  prescription: string;
+  plannedSets: number;
+  plannedReps: number;
+  current: LoggedSet[];
+  error: string;
+  onSubmit: (sets: SetInput[]) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [rows, setRows] = useState<SetRow[]>(() =>
+    current.length ? rowsOf(current) : Array.from({ length: plannedSets }, () => ({ reps: String(plannedReps), weight: "" })));
+  const [last, setLast] = useState<LastSets | null>(null);
+  const [problem, setProblem] = useState("");
+  const [saving, setSaving] = useState(false);
+  const edited = useRef(current.length > 0);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLastSets(token, exerciseId, date)
+      .then((loaded) => {
+        if (cancelled) return;
+        setLast(loaded);
+        if (!edited.current && loaded.sets.length) setRows(rowsOf(loaded.sets));
+      })
+      .catch(() => {
+        // without the last time the sets start from the plan
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, exerciseId, date]);
+
+  function change(next: SetRow[]) {
+    edited.current = true;
+    setRows(next);
+    setProblem("");
+  }
+
+  const update = (index: number, patch: Partial<SetRow>) =>
+    change(rows.map((row, position) => (position === index ? { ...row, ...patch } : row)));
+
+  async function submit(sets: SetInput[]) {
+    setSaving(true);
+    try {
+      await onSubmit(sets);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function save() {
+    const parsed: SetInput[] = [];
+    for (const [index, row] of rows.entries()) {
+      const reps = Number(row.reps);
+      const text = row.weight.trim().replace(",", ".");
+      const weight = text === "" ? null : Number(text);
+      if (!Number.isInteger(reps) || reps < 1 || reps > 100) {
+        setProblem(`Série ${index + 1}: opakování musí být 1 až 100.`);
+        return;
+      }
+      if (weight !== null && (!Number.isFinite(weight) || weight < 0 || weight > 1000)) {
+        setProblem(`Série ${index + 1}: váha musí být 0 až 1000 kg.`);
+        return;
+      }
+      parsed.push({ reps, weightKg: weight });
+    }
+    void submit(parsed);
+  }
+
+  return (
+    <Dialog
+      eyebrow="ZAPSAT SÉRIE"
+      title={exerciseName}
+      description={`Plán: ${prescription}. Zápis odškrtne i celý cvik.`}
+      error={problem || error}
+      onCancel={onCancel}
+      onSubmit={save}
+      actions={<>
+        <Button className="outline-small" onClick={onCancel}>Zrušit</Button>
+        {current.length > 0 && <Button className="outline-small danger" disabled={saving} onClick={() => void submit([])}>Smazat zápis</Button>}
+        <Button className="accent-button" type="submit" disabled={saving}>{saving ? "Ukládám…" : "Uložit série"}</Button>
+      </>}
+    >
+      {last && last.date && last.sets.length > 0 && (
+        <p className="sets-hint">
+          Naposledy ({shortDate(last.date)}): {formatSets(last.sets)}{" "}
+          <button className="row-action" onClick={() => change(rowsOf(last.sets))} type="button">Převzít</button>
+        </p>
+      )}
+      <div className="sets-grid">
+        <span />
+        <span className="sets-head">Opakování</span>
+        <span className="sets-head">Váha (kg)</span>
+        {rows.map((row, index) => (
+          <Fragment key={index}>
+            <span className="sets-label">Série {index + 1}</span>
+            <label className="modal-field"><input aria-label={`Série ${index + 1}: opakování`} inputMode="numeric" max={100} min={1} onChange={(event) => update(index, { reps: event.target.value })} type="number" value={row.reps} /></label>
+            <label className="modal-field"><input aria-label={`Série ${index + 1}: váha v kg`} inputMode="decimal" onChange={(event) => update(index, { weight: event.target.value })} placeholder="vlastní váha" value={row.weight} /></label>
+          </Fragment>
+        ))}
+      </div>
+      <div className="sets-actions">
+        <button className="row-action" disabled={rows.length >= 20} onClick={() => change([...rows, rows.at(-1) ?? { reps: String(plannedReps), weight: "" }])} type="button">+ Přidat sérii</button>
+        {rows.length > 1 && <button className="row-action danger" onClick={() => change(rows.slice(0, -1))} type="button">Odebrat poslední</button>}
+      </div>
     </Dialog>
   );
 }

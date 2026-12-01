@@ -8,14 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import cz.fitplanner.common.ApiException;
 import cz.fitplanner.exercises.service.ExerciseService;
+import cz.fitplanner.training.dto.TrainingDtos.LastSets;
 import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
+import cz.fitplanner.training.dto.TrainingDtos.LoggedSet;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
+import cz.fitplanner.training.dto.TrainingDtos.SetInput;
 import cz.fitplanner.training.dto.TrainingDtos.WorkoutRecord;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
@@ -23,8 +27,10 @@ import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.TrainingPlan;
 import cz.fitplanner.training.entity.WorkoutSession;
+import cz.fitplanner.training.repository.SessionSetRepository;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
 import cz.fitplanner.training.repository.WorkoutSessionRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -42,8 +48,10 @@ class TrainingProgressServiceTest {
     private final TrainingPlanRepository plans = mock(TrainingPlanRepository.class);
     private final WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
     private final ExerciseService exercises = mock(ExerciseService.class);
+    private final SessionSetRepository setRepository = mock(SessionSetRepository.class);
     private final TrainingProgressService service = new TrainingProgressService(plans, sessions,
-            new PlanMapper(exercises, new TemplateCatalog(), new WorkoutLock(sessions)));
+            new PlanMapper(exercises, new TemplateCatalog(), new WorkoutLock(sessions)),
+            new PersonalBests(setRepository), setRepository);
     private final List<WorkoutSession> stored = new ArrayList<>();
     private TrainingPlan plan = plan(1L, Instant.parse("2026-01-01T00:00:00Z"));
     private long nextId = 1;
@@ -286,6 +294,94 @@ class TrainingProgressServiceTest {
         assertTrue(cleared.doneItemIds().isEmpty());
         assertTrue(stored.isEmpty());
         assertDoesNotThrow(() -> service.clear(5L, MONDAY), "clearing an empty day is fine");
+    }
+
+    @Test
+    void loggingSetsMakesTheRecordTicksTheExerciseAndKeepsTheSets() {
+        workout(10L, 1, 100L, 101L);
+
+        ProgressResponse response = service.logSets(5L, MONDAY, 100L, List.of(
+                new SetInput(8, new BigDecimal("60")), new SetInput(8, new BigDecimal("62.5")), new SetInput(6, null)));
+
+        assertEquals(List.of(100L), response.doneItemIds(), "logging means the exercise was done");
+        LoggedExercise logged = response.record().exercises().getFirst();
+        assertEquals(List.of(1, 2, 3), logged.sets().stream().map(LoggedSet::number).toList());
+        assertEquals(List.of(8, 8, 6), logged.sets().stream().map(LoggedSet::reps).toList());
+        assertEquals(0, new BigDecimal("62.50").compareTo(logged.sets().get(1).weightKg()));
+        assertNull(logged.sets().get(2).weightKg(), "body weight only");
+        assertTrue(response.record().exercises().get(1).sets().isEmpty());
+        assertEquals(980.0, response.record().volumeKg(), 1e-9, "8 x 60 + 8 x 62.5, body weight adds nothing");
+        assertEquals(1, stored.size());
+    }
+
+    @Test
+    void loggingAgainReplacesTheSetsAndAnEmptyListKeepsTheTick() {
+        workout(10L, 1, 100L, 101L);
+        service.logSets(5L, MONDAY, 100L, List.of(new SetInput(8, new BigDecimal("60")), new SetInput(8, new BigDecimal("60"))));
+
+        ProgressResponse replaced = service.logSets(5L, MONDAY, 100L, List.of(new SetInput(10, new BigDecimal("50"))));
+        assertEquals(1, replaced.record().exercises().getFirst().sets().size());
+        assertEquals(500.0, replaced.record().volumeKg(), 1e-9);
+
+        ProgressResponse emptied = service.logSets(5L, MONDAY, 100L, List.of());
+        assertTrue(emptied.record().exercises().getFirst().sets().isEmpty());
+        assertEquals(List.of(100L), emptied.doneItemIds(), "the tick stays");
+        assertEquals(0.0, emptied.record().volumeKg(), 1e-9);
+    }
+
+    @Test
+    void takingBackATickTakesItsSetsWithIt() {
+        workout(10L, 1, 100L, 101L);
+        service.logSets(5L, MONDAY, 100L, List.of(new SetInput(8, new BigDecimal("60"))));
+        service.mark(5L, MONDAY, 101L, true);
+
+        ProgressResponse response = service.mark(5L, MONDAY, 100L, false);
+
+        assertEquals(List.of(101L), response.doneItemIds());
+        assertTrue(response.record().exercises().getFirst().sets().isEmpty());
+        assertEquals(0.0, response.record().volumeKg(), 1e-9);
+    }
+
+    @Test
+    void onlyExercisesWithRepsHaveSets() {
+        PlanDay day = workout(10L, 1, 100L, 101L);
+        day.getExercises().get(1).setRole(ExerciseRole.TIMED);
+        day.getExercises().get(1).setDurationSeconds(45);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.logSets(5L, MONDAY, 101L, List.of(new SetInput(8, null))));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        assertEquals(TrainingProgressService.NO_SETS, ex.getMessage());
+    }
+
+    @Test
+    void setsOfAnExerciseThatIsNotInTheRecordAreRefused() {
+        PlanDay day = workout(10L, 1, 100L);
+        service.mark(5L, MONDAY, 100L, true);
+        day.getExercises().add(exercise(day, 102L, 1));
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.logSets(5L, MONDAY, 102L, List.of(new SetInput(8, null))));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals(TrainingProgressService.NOT_IN_RECORD, ex.getMessage());
+    }
+
+    @Test
+    void theLastSetsComeFromTheLatestEarlierWorkoutThatHasSets() {
+        workout(10L, 1, 100L);
+        service.logSets(5L, MONDAY, 100L, List.of(new SetInput(8, new BigDecimal("60"))));
+        when(setRepository.latestWithSets(eq(5L), eq(73), eq(MONDAY.plusDays(7)), any())).thenAnswer(inv -> stored.stream()
+                .flatMap(s -> s.getExercises().stream()).filter(e -> !e.getLoggedSets().isEmpty()).toList());
+
+        LastSets last = service.lastSets(5L, 73, MONDAY.plusDays(7));
+
+        assertEquals(MONDAY, last.date());
+        assertEquals(List.of(8), last.sets().stream().map(LoggedSet::reps).toList());
+        LastSets never = service.lastSets(5L, 99, MONDAY);
+        assertNull(never.date());
+        assertTrue(never.sets().isEmpty());
     }
 
     private static List<Long> ids(WorkoutRecord record) {

@@ -18,8 +18,11 @@ import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
 import cz.fitplanner.training.dto.TrainingDtos.WorkoutRecord;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.SessionExercise;
+import cz.fitplanner.training.entity.SessionSet;
 import cz.fitplanner.training.entity.WorkoutSession;
+import cz.fitplanner.training.repository.SessionSetRepository;
 import cz.fitplanner.training.repository.WorkoutSessionRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -36,8 +39,9 @@ class TrainingHistoryServiceTest {
 
     private final WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
     private final ExerciseService exercises = mock(ExerciseService.class);
+    private final SessionSetRepository setRepository = mock(SessionSetRepository.class);
     private final TrainingHistoryService history = new TrainingHistoryService(sessions,
-            new PlanMapper(exercises, new TemplateCatalog(), new WorkoutLock(sessions)));
+            new PlanMapper(exercises, new TemplateCatalog(), new WorkoutLock(sessions)), new PersonalBests(setRepository));
 
     @Test
     void listsTheLatestWorkoutsWithWhatWasDone() {
@@ -46,6 +50,9 @@ class TrainingHistoryServiceTest {
         chest.getExercises().add(exercise(chest, 101L, 1, ExerciseRole.ACCESSORY, 3, true));
         chest.getExercises().add(exercise(chest, 102L, 2, ExerciseRole.CARDIO, 1, true));
         chest.getExercises().add(exercise(chest, 103L, 3, ExerciseRole.ACCESSORY, 3, false));
+        logSet(chest.getExercises().getFirst(), 8, "60");
+        logSet(chest.getExercises().getFirst(), 8, "62.5");
+        logSet(chest.getExercises().get(1), 12, null);
         WorkoutSession back = workout(7L, LocalDate.of(2026, 11, 27), "Záda");
         back.getExercises().add(exercise(back, 104L, 0, ExerciseRole.MAIN, 5, false));
         when(sessions.findAllByUserId(eq(5L), any())).thenAnswer(inv ->
@@ -57,9 +64,9 @@ class TrainingHistoryServiceTest {
         assertEquals(0, page.page());
         assertEquals(2, page.size());
         HistoryEntry first = page.items().getFirst();
-        assertEquals(new HistoryEntry(8L, LocalDate.of(2026, 11, 30), "Hrudník", 3, 4, 7), first,
-                "cardio is ticked off but has no sets");
-        assertEquals(new HistoryEntry(7L, LocalDate.of(2026, 11, 27), "Záda", 0, 1, 0), page.items().get(1));
+        assertEquals(new HistoryEntry(8L, LocalDate.of(2026, 11, 30), "Hrudník", 3, 4, 7, 980.0), first,
+                "cardio is ticked off but has no sets, volume is 8 x 60 + 8 x 62.5 and body weight adds nothing");
+        assertEquals(new HistoryEntry(7L, LocalDate.of(2026, 11, 27), "Záda", 0, 1, 0, 0.0), page.items().get(1));
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(sessions).findAllByUserId(eq(5L), pageable.capture());
         assertEquals(Sort.by(Sort.Direction.DESC, "doneOn"), pageable.getValue().getSort(), "the latest day first");
@@ -86,6 +93,7 @@ class TrainingHistoryServiceTest {
         chest.setPlanDayId(119L);
         chest.getExercises().add(exercise(chest, 100L, 0, ExerciseRole.MAIN, 4, true));
         chest.getExercises().add(exercise(chest, 101L, 1, ExerciseRole.ACCESSORY, 3, false));
+        logSet(chest.getExercises().getFirst(), 5, "80");
         when(sessions.findByIdAndUserId(8L, 5L)).thenReturn(Optional.of(chest));
 
         WorkoutRecord record = history.get(5L, 8L);
@@ -94,6 +102,8 @@ class TrainingHistoryServiceTest {
         assertEquals(LocalDate.of(2026, 11, 30), record.date());
         assertEquals(List.of(100L, 101L), record.exercises().stream().map(e -> e.exercise().id()).toList());
         assertEquals(List.of(true, false), record.exercises().stream().map(LoggedExercise::done).toList());
+        assertEquals(1, record.exercises().getFirst().sets().size());
+        assertEquals(400.0, record.volumeKg(), 1e-9);
     }
 
     @Test
@@ -118,6 +128,15 @@ class TrainingHistoryServiceTest {
         history.delete(5L, 8L);
 
         verify(sessions).delete(chest);
+    }
+
+    private static void logSet(SessionExercise exercise, int reps, String weight) {
+        SessionSet set = new SessionSet();
+        set.setExercise(exercise);
+        set.setSetNumber(exercise.getLoggedSets().size() + 1);
+        set.setReps(reps);
+        set.setWeightKg(weight == null ? null : new BigDecimal(weight));
+        exercise.getLoggedSets().add(set);
     }
 
     private static WorkoutSession workout(long id, LocalDate date, String title) {

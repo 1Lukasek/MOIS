@@ -10,6 +10,7 @@ import {
   deleteWorkout,
   getPlan,
   getProgress,
+  logSets as logSetsRequest,
   markExerciseDone,
   movePlanExercise,
   saveCurrentPlan,
@@ -20,6 +21,7 @@ import {
   type DayProgress,
   type Direction,
   type Prescription,
+  type SetInput,
   type TrainingPlan,
   type WorkoutRequest,
 } from "./api";
@@ -98,6 +100,20 @@ export function useDayProgress(
       };
       queue.current = queue.current.then(request);
       await queue.current;
+    },
+
+    /** Logs the sets of an exercise, which also ticks it off. Tells whether it worked. */
+    async logSets(itemId: number, sets: SetInput[]): Promise<boolean> {
+      if (!token) return false;
+      setError("");
+      await queue.current;
+      try {
+        setProgress(await logSetsRequest(token, itemId, date, sets));
+        return true;
+      } catch (cause) {
+        fail(cause, "Série se nepodařilo zapsat.");
+        return false;
+      }
     },
 
     /** Takes back every tick of the day, which also unlocks the workout. Tells whether it worked. */

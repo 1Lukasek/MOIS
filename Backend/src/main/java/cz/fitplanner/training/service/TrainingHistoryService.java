@@ -31,6 +31,7 @@ public class TrainingHistoryService {
 
     private final WorkoutSessionRepository sessions;
     private final PlanMapper mapper;
+    private final PersonalBests personalBests;
 
     @Transactional(readOnly = true)
     public PageResponse<HistoryEntry> list(long userId, int page, int size) {
@@ -41,7 +42,8 @@ public class TrainingHistoryService {
 
     @Transactional(readOnly = true)
     public WorkoutRecord get(long userId, long id) {
-        return mapper.toRecord(owned(userId, id));
+        WorkoutSession record = owned(userId, id);
+        return mapper.toRecord(record, personalBests.of(record));
     }
 
     @Transactional
@@ -54,11 +56,11 @@ public class TrainingHistoryService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
     }
 
-    /** Sets are the planned sets of the exercises that were ticked off; cardio has none. */
+    /** Sets are the planned sets of the exercises that were ticked off; cardio has none. Volume is of the logged sets. */
     private static HistoryEntry toEntry(WorkoutSession session) {
         List<SessionExercise> done = session.getExercises().stream().filter(e -> e.getDoneAt() != null).toList();
         int sets = done.stream().filter(e -> e.getRole() != ExerciseRole.CARDIO).mapToInt(SessionExercise::getSets).sum();
         return new HistoryEntry(session.getId(), session.getDoneOn(), session.getTitle(), done.size(),
-                session.getExercises().size(), sets);
+                session.getExercises().size(), sets, Math.round(session.volumeKg() * 10) / 10.0);
     }
 }

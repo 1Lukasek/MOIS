@@ -6,6 +6,8 @@ import cz.fitplanner.exercises.service.ExerciseService;
 import cz.fitplanner.training.dto.TrainingDtos.DayResponse;
 import cz.fitplanner.training.dto.TrainingDtos.ExerciseItem;
 import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
+import cz.fitplanner.training.dto.TrainingDtos.LoggedSet;
+import cz.fitplanner.training.dto.TrainingDtos.PersonalBest;
 import cz.fitplanner.training.dto.TrainingDtos.PlanResponse;
 import cz.fitplanner.training.dto.TrainingDtos.PlanSummary;
 import cz.fitplanner.training.dto.TrainingDtos.WorkoutRecord;
@@ -14,6 +16,7 @@ import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanSource;
 import cz.fitplanner.training.entity.SessionExercise;
+import cz.fitplanner.training.entity.SessionSet;
 import cz.fitplanner.training.entity.TrainingPlan;
 import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.service.TemplateCatalog.Setup;
@@ -52,8 +55,11 @@ class PlanMapper {
                 plan.getDaysPerWeek(), plan.getWorkoutMinutes(), plan.getSetup(), setupTitle(plan), days);
     }
 
-    /** A session as the user sees it: exercises in order with their catalog names, and what is ticked off. */
-    WorkoutRecord toRecord(WorkoutSession session) {
+    /**
+     * A session as the user sees it: exercises in order with their catalog names, what is ticked off, the sets that were
+     * logged and the personal bests (per wger exercise id) those sets set.
+     */
+    WorkoutRecord toRecord(WorkoutSession session, Map<Integer, List<PersonalBest>> bests) {
         List<SessionExercise> ordered = session.getExercises().stream()
                 .sorted(Comparator.comparingInt(SessionExercise::getSortOrder))
                 .toList();
@@ -64,14 +70,17 @@ class PlanMapper {
                         toItem(e.getPlanExerciseId(), e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),
                                 e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds(),
                                 catalog.get(e.getExerciseId())),
-                        e.getDoneAt() != null))
+                        e.getDoneAt() != null,
+                        e.getLoggedSets().stream().sorted(Comparator.comparingInt(SessionSet::getSetNumber))
+                                .map(PlanMapper::toLoggedSet).toList(),
+                        bests.getOrDefault(e.getExerciseId(), List.of())))
                 .toList();
         int minutes = ordered.isEmpty() ? 0 : PlanGenerator.minutes(ordered.stream()
                 .map(e -> new PlanGenerator.Item(e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),
                         e.getRepsMax(), e.getRestSeconds(), e.getDurationSeconds()))
                 .toList());
         return new WorkoutRecord(session.getId(), session.getDoneOn(), session.getPlanDayId(), session.getTitle(),
-                minutes, items);
+                minutes, session.volumeKg(), items);
     }
 
     /** A plan for the lists: what it was made from and which workouts it has, weekday by weekday. */
@@ -83,6 +92,10 @@ class PlanMapper {
         return new PlanSummary(plan.getId(), plan.getName(), sourceOf(plan), plan.getCreatedAt(), plan.getEndedAt(),
                 plan.getLevel(), plan.getGoal(), plan.getDaysPerWeek(), plan.getWorkoutMinutes(), setupTitle(plan),
                 titles, workoutsDone);
+    }
+
+    static LoggedSet toLoggedSet(SessionSet set) {
+        return new LoggedSet(set.getSetNumber(), set.getReps(), set.getWeightKg());
     }
 
     static PlanSource sourceOf(TrainingPlan plan) {
