@@ -16,7 +16,7 @@ public class FoodNameTranslator {
         this.rest = RestClient.builder().baseUrl(baseUrl).build();
     }
 
-    public List<String> translateToCzech(List<String> names) {
+    public List<String> translateToEnglish(List<String> names) {
         if (names.isEmpty()) {
             return List.of();
         }
@@ -26,12 +26,12 @@ public class FoodNameTranslator {
             TranslationResponse response = rest.post()
                     .uri("/translate")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(new TranslationRequest(name, "auto", "cs", "text"))
+                    .body(new TranslationRequest(name, "auto", "en", "text"))
                     .retrieve()
                     .body(TranslationResponse.class);
             if (response == null || response.translatedText() == null
                     || response.translatedText().isBlank()) {
-                throw new IllegalStateException("Překladač nevrátil český název potraviny.");
+                throw new IllegalStateException("Translator did not return an English food name.");
             }
             translated.add(response.translatedText().trim());
         }
