@@ -1,5 +1,6 @@
 {
-  "description": "Enhance your vocabulary with interactive flashcards featuring pronunciation audio to improve language learning and retention effectively.",
+  "title": "FitPlanner",
+  "description": "Plánovač tréninku a jídelníčku. Sleduj cviky, jídlo a pokrok na jednom místě.",
   "robots": {
     "index": false
   },
