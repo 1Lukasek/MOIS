@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, login, register, type AuthSession } from "./api";
+import { Icon } from "./ui";
 
 export default function AuthScreen({
   onAuthenticated,
@@ -38,7 +39,9 @@ export default function AuthScreen({
     <main className="grid min-h-screen place-items-center bg-[#f7f6f3] px-4 py-10 text-[#1c1b20]">
       <section className="w-full max-w-md rounded-2xl border border-[#ebe8ec] bg-white p-8 shadow-[0_12px_42px_#27202d12]">
         <div className="mb-8 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#8c5cf6] font-bold text-white">F</span>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#8c5cf6] text-white shadow-[0_6px_18px_#8c5cf645]">
+            <Icon name="activity" size={22} />
+          </span>
           <span className="font-[Manrope] text-xl font-bold">FitPlanner</span>
         </div>
         <span className="text-[10px] font-extrabold tracking-[1.4px] text-[#8c5cf6]">
