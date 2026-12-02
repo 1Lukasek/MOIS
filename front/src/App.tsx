@@ -193,9 +193,16 @@ const howToFailed = "Popis cviku se nepodařilo načíst.";
 
 type Page = "dashboard" | "workouts" | "meals" | "stats" | "ai" | "settings";
 
+/** "STŘEDA, 2. PROSINCE" for the given day. */
+function overviewDateLabel(date = new Date()): string {
+  const weekday = new Intl.DateTimeFormat("cs-CZ", { weekday: "long" }).format(date);
+  const dayAndMonth = new Intl.DateTimeFormat("cs-CZ", { day: "numeric", month: "long" }).format(date);
+  return `${weekday}, ${dayAndMonth}`.toLocaleUpperCase("cs-CZ");
+}
+
 const pageCopy: Record<Page, { eyebrow: string; title: string; subtitle: string }> = {
   dashboard: {
-    eyebrow: "STŘEDA, 16. ŘÍJNA",
+    eyebrow: "",
     title: "Dobré ráno, Jane",
     subtitle: "",
   },
@@ -1105,7 +1112,7 @@ function App() {
       <main className="main">
         <header className="topbar">
           <div>
-            <p className="eyebrow">{pageCopy[activePage].eyebrow}</p>
+            <p className="eyebrow">{activePage === "dashboard" ? overviewDateLabel() : pageCopy[activePage].eyebrow}</p>
             <h1>{pageCopy[activePage].title}</h1>
             <p className="subtitle">{activePage === "workouts" && plan ? planSummary(plan) : activePage === "dashboard" ? dashboardSubtitle : pageCopy[activePage].subtitle}</p>
           </div>
