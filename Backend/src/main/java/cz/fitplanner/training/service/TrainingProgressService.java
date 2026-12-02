@@ -206,9 +206,19 @@ public class TrainingProgressService {
                         .map(SessionExercise::getPlanExerciseId).toList())
                 .orElse(List.of());
 
+        Optional<TrainingPlan> active = current(userId);
+        LocalDate planStart = active
+                .map(plan -> plan.getCreatedAt().atZone(ZoneId.systemDefault()).toLocalDate())
+                .orElse(null);
+        // Days before the plan existed are not part of this week yet, even if a record was logged there.
+        List<WorkoutSession> counting = week;
+        if (planStart != null) {
+            LocalDate start = planStart;
+            counting = week.stream().filter(session -> !session.getDoneOn().isBefore(start)).toList();
+        }
         Set<LocalDate> planned = new HashSet<>();
-        week.forEach(s -> planned.add(s.getDoneOn()));
-        current(userId).ifPresent(plan -> {
+        counting.forEach(session -> planned.add(session.getDoneOn()));
+        active.ifPresent(plan -> {
             LocalDate start = plan.getCreatedAt().atZone(ZoneId.systemDefault()).toLocalDate();
             for (PlanDay day : plan.activeDays()) {
                 LocalDate dayDate = monday.plusDays(day.getWeekday() - 1L);
@@ -217,7 +227,7 @@ public class TrainingProgressService {
                 }
             }
         });
-        int completed = (int) week.stream().filter(WorkoutSession::allDone).count();
+        int completed = (int) counting.stream().filter(WorkoutSession::allDone).count();
         return new ProgressResponse(date, done, planned.size(), completed,
                 shown.map(r -> mapper.toRecord(r, personalBests.of(r))).orElse(null));
     }

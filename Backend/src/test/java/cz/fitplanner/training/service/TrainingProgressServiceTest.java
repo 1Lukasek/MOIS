@@ -200,8 +200,8 @@ class TrainingProgressServiceTest {
         plan = replacement;
 
         ProgressResponse sunday = service.progress(5L, MONDAY.plusDays(6));
-        assertEquals(2, sunday.weekPlanned(), "Monday's record, then Friday of the new plan");
-        assertEquals(1, sunday.weekCompleted());
+        assertEquals(1, sunday.weekPlanned(), "Monday was before the new plan, so only Friday counts");
+        assertEquals(0, sunday.weekCompleted());
         assertEquals("Trénink 10", service.progress(5L, MONDAY).record().title());
 
         ApiException ex = assertThrows(ApiException.class, () -> service.mark(5L, MONDAY, 200L, true));

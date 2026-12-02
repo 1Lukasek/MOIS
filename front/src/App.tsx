@@ -49,25 +49,39 @@ function localDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function currentWeek() {
-  const today = new Date();
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+type WeekDay = { day: string; date: number; isoDate: string };
+
+function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return localDateString(date);
+}
+
+function mondayOf(isoDate: string): string {
+  const date = new Date(`${isoDate}T12:00:00`);
+  return addDays(isoDate, -((date.getDay() + 6) % 7));
+}
+
+/** Monday-to-Sunday strip for the week that starts on `mondayIso`. */
+function weekDays(mondayIso: string): WeekDay[] {
   return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + index);
+    const isoDate = addDays(mondayIso, index);
+    const date = new Date(`${isoDate}T12:00:00`);
     return {
       day: new Intl.DateTimeFormat("cs-CZ", { weekday: "short" })
         .format(date)
         .replace(/\.$/, "")
         .toLocaleUpperCase("cs-CZ"),
       date: date.getDate(),
-      isoDate: localDateString(date),
+      isoDate,
     };
   });
 }
 
-const week = currentWeek();
+function weekdayNumber(isoDate: string): number {
+  return (new Date(`${isoDate}T12:00:00`).getDay() + 6) % 7 + 1;
+}
+
 const today = localDateString(new Date());
 const todayWeekday = ((new Date().getDay() + 6) % 7) + 1;
 const lockedWorkoutNote = "Dnešní trénink je rozcvičený, proto je zamčený. Odemkneš ho odebráním odškrtnutí.";
@@ -133,9 +147,9 @@ function formatPrescription(exercise: PlanExercise): string {
 }
 
 /** Workouts of the plan by weekday, several can share one day; within a day in the order they were added. */
-function toWorkouts(plan: TrainingPlan): Workout[] {
+function toWorkouts(plan: TrainingPlan, days: WeekDay[]): Workout[] {
   return [...plan.days].sort((a, b) => a.weekday - b.weekday || a.index - b.index).map((day) => {
-    const date = week[day.weekday - 1];
+    const date = days[day.weekday - 1];
     const isToday = date.isoDate === today;
     const muscles = [...new Set(day.exercises.flatMap((exercise) => exercise.muscles))].slice(0, 4);
     return {
@@ -533,6 +547,8 @@ function App() {
   const [activePage, setActivePage] = useState<Page>("dashboard");
   const [settingsTab, setSettingsTab] = useState("profile");
   const [selectedDay, setSelectedDay] = useState(today);
+  const [weekStart, setWeekStart] = useState(() => mondayOf(today));
+  const week = useMemo(() => weekDays(weekStart), [weekStart]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aiText, setAiText] = useState("");
   const [aiReply, setAiReply] = useState("");
@@ -552,39 +568,49 @@ function App() {
     ? historyRecord.exercises.filter((logged) => logged.done && logged.exercise.role !== "CARDIO").reduce((total, logged) => total + logged.exercise.sets, 0)
     : 0;
   const plan = training.plan;
-  const workouts = useMemo(() => (plan ? toWorkouts(plan) : []), [plan]);
+  const workouts = useMemo(() => (plan ? toWorkouts(plan, week) : []), [plan, week]);
   const selectedWorkout = workouts.find((item) => item.id === selectedWorkoutId) ?? null;
   const setSelectedWorkout = (workout: Workout | null) => setSelectedWorkoutId(workout?.id ?? null);
-  const detailDate = activePage === "workouts" && selectedWorkout ? week[selectedWorkout.weekday - 1].isoDate : null;
+  const detailDate = activePage === "workouts" && selectedWorkout ? week[selectedWorkout.weekday - 1]?.isoDate ?? null : null;
   const progressDate = detailDate ?? selectedDay;
   const dayProgress = useDayProgress(authSession?.token ?? null, activePage === "dashboard" || detailDate !== null, progressDate, plan, signOut);
   const progress = dayProgress.progress?.date === progressDate ? dayProgress.progress : null;
   const record = progress?.record ?? null;
-  const dayWeekday = week.findIndex((item) => item.isoDate === selectedDay) + 1;
+  const dayWeekday = weekdayNumber(selectedDay);
   const dayWorkout = workouts.find((item) => item.weekday === dayWeekday) ?? null;
-  const todayWorkout = workouts.find((item) => item.weekday === todayWeekday) ?? null;
+  const planStart = plan ? localDateString(new Date(plan.createdAt)) : null;
+  const beforePlan = planStart !== null && selectedDay < planStart;
+  const dashboardRecord = beforePlan ? null : record;
+  const dashboardWorkout = beforePlan ? null : dayWorkout;
   const nextWorkout = workouts.find((item) => item.weekday > dayWeekday) ?? workouts[0] ?? null;
   const doneIds = new Set(progress?.doneItemIds ?? []);
-  const shownRows = record
-    ? record.exercises.map(({ exercise, sets, bests }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests }))
-    : (dayWorkout?.exercises ?? []).map((row) => ({ ...row, sets: [] as LoggedSet[], bests: [] as PersonalBest[] }));
-  const shownTitle = record?.title ?? dayWorkout?.title ?? "";
-  const shownMinutes = record ? record.estimatedMinutes : dayWorkout?.minutes ?? 0;
-  const shownSets = record
-    ? record.exercises.reduce((total, { exercise }) => total + (exercise.role === "CARDIO" ? 0 : exercise.sets), 0)
-    : dayWorkout?.sets ?? 0;
+  const shownRows = dashboardRecord
+    ? dashboardRecord.exercises.map(({ exercise, sets, bests }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests }))
+    : (dashboardWorkout?.exercises ?? []).map((row) => ({ ...row, sets: [] as LoggedSet[], bests: [] as PersonalBest[] }));
+  const shownTitle = dashboardRecord?.title ?? dashboardWorkout?.title ?? "";
+  const shownMinutes = dashboardRecord ? dashboardRecord.estimatedMinutes : dashboardWorkout?.minutes ?? 0;
+  const shownSets = dashboardRecord
+    ? dashboardRecord.exercises.reduce((total, { exercise }) => total + (exercise.role === "CARDIO" ? 0 : exercise.sets), 0)
+    : dashboardWorkout?.sets ?? 0;
   const doneCount = shownRows.filter((row) => doneIds.has(row.item.id)).length;
   const detailFuture = detailDate !== null && detailDate > today;
   const weekPlanned = dayProgress.progress?.weekPlanned ?? 0;
   const weekCompleted = dayProgress.progress?.weekCompleted ?? 0;
   const freeWeekdays = 7 - new Set(workouts.map((item) => item.weekday)).size;
+  const selectedDayName = week.find((item) => item.isoDate === selectedDay)?.day ?? "";
   const dashboardSubtitle = !training.loaded
     ? ""
     : !plan
       ? "Zatím nemáš žádný tréninkový plán."
-      : todayWorkout
-        ? `Dnes tě čeká ${todayWorkout.title}.`
-        : "Dnes máš volno.";
+      : beforePlan
+        ? "Tenhle den plán ještě neplatil."
+        : dashboardWorkout
+          ? selectedDay === today
+            ? `Dnes tě čeká ${dashboardWorkout.title}.`
+            : `${selectedDayName} tě čeká ${dashboardWorkout.title}.`
+          : selectedDay === today
+            ? "Dnes máš volno."
+            : "Tenhle den máš volno.";
   useEffect(() => {
     if (activePage === "workouts") void training.refresh();
   }, [activePage]);
@@ -622,10 +648,12 @@ function App() {
   const [newMealType, setNewMealType] = useState<MealType>("SNACK");
   const [newMealTime, setNewMealTime] = useState("15:00");
   const [newMealAmount, setNewMealAmount] = useState("100");
-  const dateLabel = useMemo(
-    () => week.find((item) => item.isoDate === selectedDay)?.day ?? "",
-    [selectedDay],
-  );
+  const dateLabel = selectedDayName;
+  function shiftWeek(direction: -1 | 1) {
+    setWeekStart((current) => addDays(current, direction * 7));
+    setSelectedDay((current) => addDays(current, direction * 7));
+    setSelectedMeal(null);
+  }
   const dayMeals = mealEntries;
   const dayNutrition = useMemo(
     () =>
@@ -1112,7 +1140,7 @@ function App() {
       <main className="main">
         <header className="topbar">
           <div>
-            <p className="eyebrow">{activePage === "dashboard" ? overviewDateLabel() : pageCopy[activePage].eyebrow}</p>
+            <p className="eyebrow">{activePage === "dashboard" ? overviewDateLabel(new Date(`${selectedDay}T12:00:00`)) : pageCopy[activePage].eyebrow}</p>
             <h1>{pageCopy[activePage].title}</h1>
             <p className="subtitle">{activePage === "workouts" && plan ? planSummary(plan) : activePage === "dashboard" ? dashboardSubtitle : pageCopy[activePage].subtitle}</p>
           </div>
@@ -1124,7 +1152,7 @@ function App() {
 
         {activePage === "dashboard" && <>
         <section className="week-strip" aria-label="Výběr dne">
-          <Button className="week-arrow"><Icon name="arrow" size={17} /></Button>
+          <Button className="week-arrow" title="Předchozí týden" onClick={() => shiftWeek(-1)}><Icon name="arrow" size={17} /></Button>
           {week.map((item) => (
             <Button
               className={`day-button ${selectedDay === item.isoDate ? "selected" : ""}`}
@@ -1136,7 +1164,7 @@ function App() {
               {item.isoDate === today && <i />}
             </Button>
           ))}
-          <Button className="week-arrow next"><Icon name="arrow" size={17} /></Button>
+          <Button className="week-arrow next" title="Další týden" onClick={() => shiftWeek(1)}><Icon name="arrow" size={17} /></Button>
         </section>
 
         <section className="metrics-grid">
@@ -1170,11 +1198,18 @@ function App() {
                   </>
                 )}
               </div>
-            ) : record || dayWorkout ? (
+            ) : beforePlan ? (
+              <>
+                <div className="panel-heading">
+                  <div><span className="section-label">TRÉNINK · {dateLabel}</span><h2>Plán ještě nezačal</h2></div>
+                </div>
+                <p className="workout-note">Tréninky z tohoto plánu platí až ode dne, kdy jsi ho vytvořil.</p>
+              </>
+            ) : dashboardRecord || dashboardWorkout ? (
               <>
                 <div className="panel-heading">
                   <div><span className="section-label">{selectedDay === today ? "DNEŠNÍ TRÉNINK" : "TRÉNINK"} · {dateLabel}</span><h2>{shownTitle}</h2></div>
-                  {dayWorkout && <Button className="ghost-button" onClick={() => openWorkout(dayWorkout)}>Detail plánu <Icon name="arrow" size={16} /></Button>}
+                  {dashboardWorkout && <Button className="ghost-button" onClick={() => openWorkout(dashboardWorkout)}>Detail plánu <Icon name="arrow" size={16} /></Button>}
                 </div>
                 <div className="workout-meta">
                   <span><Icon name="clock" size={17} /> {shownMinutes} min</span>
@@ -1197,7 +1232,7 @@ function App() {
                           <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small><LoggedSetsInfo bests={exercise.bests} sets={exercise.sets} /></div>
                           {isRepBased(exercise.item) && <button className="row-action" disabled={selectedDay > today || !progress} onClick={() => setDialog({ kind: "sets", item: exercise.item, date: progressDate, current: exercise.sets })} type="button">{exercise.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                           <strong className="exercise-weight">{exercise.rest ? `Pauza ${exercise.rest}` : ""}</strong>
-                          {dayWorkout && <Button className="row-arrow" onClick={() => openWorkout(dayWorkout)}><Icon name="arrow" size={17} /></Button>}
+                          {dashboardWorkout && <Button className="row-arrow" onClick={() => openWorkout(dashboardWorkout)}><Icon name="arrow" size={17} /></Button>}
                         </div>
                       );
                     })}
@@ -1205,8 +1240,8 @@ function App() {
                 ) : (
                   <p className="workout-note">Trénink zatím nemá cviky, přidáš je v jeho detailu.</p>
                 )}
-                {dayWorkout && (
-                  <Button className="primary-button" onClick={() => openWorkout(dayWorkout)}>
+                {dashboardWorkout && (
+                  <Button className="primary-button" onClick={() => openWorkout(dashboardWorkout)}>
                     <Icon name="dumbbell" size={18} /> Otevřít trénink
                   </Button>
                 )}

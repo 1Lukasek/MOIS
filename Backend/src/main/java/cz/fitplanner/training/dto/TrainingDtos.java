@@ -88,9 +88,9 @@ public final class TrainingDtos {
 
     /**
      * What was ticked off on date: the ids of the plan exercises and the record of that day (null while nothing is
-     * ticked), plus the progress of the week of that date, Monday to Sunday. weekPlanned = days with a record or
-     * that the current plan still plans (from the day it was created), weekCompleted = records with every exercise
-     * ticked.
+     * ticked), plus the progress of the week of that date, Monday to Sunday. weekPlanned = days on or after the
+     * plan was created that have a record or a current-plan workout with exercises, weekCompleted = those records
+     * with every exercise ticked.
      */
     public record ProgressResponse(LocalDate date, List<Long> doneItemIds, int weekPlanned, int weekCompleted,
                                    WorkoutRecord record) {
