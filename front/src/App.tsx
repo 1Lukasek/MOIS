@@ -668,6 +668,24 @@ function App() {
       ),
     [dayMeals],
   );
+  const exerciseTotal = shownRows.length;
+  const activityTitle = selectedDay === today ? "Dnešní aktivita" : "Aktivita dne";
+  let activityValue: string | number = "–";
+  let activityUnit = "";
+  let activityBadge = "";
+  if (training.loaded && plan && beforePlan) {
+    activityBadge = "Mimo plán";
+  } else if (training.loaded && plan && exerciseTotal > 0) {
+    activityValue = doneCount;
+    activityUnit = `/ ${exerciseTotal} ${plural(exerciseTotal, "cvik", "cviky", "cviků")}`;
+    activityBadge = doneCount === exerciseTotal ? "Hotovo" : doneCount > 0 ? `${Math.round(doneCount / exerciseTotal * 100)} %` : "Čeká";
+  } else if (training.loaded && plan && dayMeals.length > 0) {
+    activityValue = Math.round(dayNutrition.kcal).toLocaleString("cs-CZ");
+    activityUnit = "kcal";
+    activityBadge = `${dayMeals.length} ${plural(dayMeals.length, "jídlo", "jídla", "jídel")}`;
+  } else if (training.loaded && plan) {
+    activityValue = "Volno";
+  }
   const selectedDateLabel = new Intl.DateTimeFormat("cs-CZ", {
     day: "numeric",
     month: "long",
@@ -1175,8 +1193,8 @@ function App() {
           </article>
           <article className="metric-card">
             <span className="metric-icon orange"><Icon name="activity" /></span>
-            <div><p>Dnešní aktivita</p><strong>6 420 <small>kroků</small></strong></div>
-            <span className="trend">+12 %</span>
+            <div><p>{activityTitle}</p><strong>{activityValue}{activityUnit ? <> <small>{activityUnit}</small></> : null}</strong></div>
+            {activityBadge ? <span className="trend">{activityBadge}</span> : null}
           </article>
           <article className="metric-card">
             <span className="metric-icon green"><Icon name="chart" /></span>
