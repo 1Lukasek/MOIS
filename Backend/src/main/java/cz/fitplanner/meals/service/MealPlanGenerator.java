@@ -95,7 +95,9 @@ public class MealPlanGenerator {
 
         for (int i = 0; i < mealTypes.size(); i++) {
             MealType type = mealTypes.get(i);
-            double targetKcal = target.kcal() * calorieShares.get(i);
+            double targetKcal = i == mealTypes.size() - 1
+                    ? target.kcal() - meals.stream().mapToDouble(meal -> meal.nutrition().kcal()).sum()
+                    : target.kcal() * calorieShares.get(i);
             List<Recipe> candidates = catalog.recipes().stream()
                     .filter(recipe -> recipe.mealType() == type)
                     .filter(recipe -> diets.stream().allMatch(diet -> MealPlanCatalog.supportsDiet(recipe, diet)))
@@ -112,9 +114,7 @@ public class MealPlanGenerator {
 
             Recipe recipe = choose(candidates, preset, targetKcal, date, i, usedRecipes, preferredSources);
             usedRecipes.add(recipe.id());
-            List<IngredientPortion> portions = recipe.ingredients().stream()
-                    .map(MealPlanGenerator::portion)
-                    .toList();
+            List<IngredientPortion> portions = scaleRecipe(recipe, targetKcal);
             meals.add(new PlannedMeal(i + 1, type, recipe.id(), recipe.name(), recipe.description(),
                     recipe.preparationMinutes(), portions, total(portions)));
         }
@@ -194,6 +194,61 @@ public class MealPlanGenerator {
         Nutrition nutrition = new Nutrition(food.kcal() * multiplier, food.protein() * multiplier,
                 food.carbs() * multiplier, food.fat() * multiplier, food.fiber() * multiplier);
         return new IngredientPortion(food.id(), food.name(), ingredient.grams(), food.allergens(), nutrition);
+    }
+
+    private static List<IngredientPortion> scaleRecipe(Recipe recipe, double targetKcal) {
+        Nutrition base = nutrition(recipe);
+        if (base.kcal() <= 0 || targetKcal <= 0) {
+            return recipe.ingredients().stream().map(MealPlanGenerator::portion).toList();
+        }
+
+        double scale = targetKcal / base.kcal();
+        List<IngredientPortion> portions = recipe.ingredients().stream()
+                .map(ingredient -> scaledPortion(ingredient, scale))
+                .toList();
+
+        double correction = targetKcal - total(portions).kcal();
+        if (Math.abs(correction) > 0.001) {
+            int adjustableIndex = 0;
+            double adjustableKcal = -1;
+            for (int i = 0; i < portions.size(); i++) {
+                if (portions.get(i).nutrition().kcal() > adjustableKcal
+                        && recipe.ingredients().get(i).food().kcal() > 0) {
+                    adjustableKcal = portions.get(i).nutrition().kcal();
+                    adjustableIndex = i;
+                }
+            }
+
+            Ingredient original = recipe.ingredients().get(adjustableIndex);
+            if (original.food().kcal() <= 0) {
+                return portions;
+            }
+            double adjustedGrams = portions.get(adjustableIndex).grams()
+                    + correction * 100 / original.food().kcal();
+            adjustedGrams = roundGrams(adjustedGrams);
+            if (adjustedGrams >= 1) {
+                List<IngredientPortion> corrected = new ArrayList<>(portions);
+                corrected.set(adjustableIndex, portionAt(original, adjustedGrams));
+                return corrected;
+            }
+        }
+        return portions;
+    }
+
+    private static IngredientPortion scaledPortion(Ingredient ingredient, double scale) {
+        return portionAt(ingredient, roundGrams(ingredient.grams() * scale));
+    }
+
+    private static IngredientPortion portionAt(Ingredient ingredient, double grams) {
+        Food food = ingredient.food();
+        double multiplier = grams / 100;
+        Nutrition nutrition = new Nutrition(food.kcal() * multiplier, food.protein() * multiplier,
+                food.carbs() * multiplier, food.fat() * multiplier, food.fiber() * multiplier);
+        return new IngredientPortion(food.id(), food.name(), grams, food.allergens(), nutrition);
+    }
+
+    private static double roundGrams(double grams) {
+        return Math.max(1, Math.round(grams * 10) / 10.0);
     }
 
     private static Nutrition nutrition(Recipe recipe) {

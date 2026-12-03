@@ -63,8 +63,24 @@ class MealPlanCatalogTest {
                 Set.of(), Set.of(), 6);
 
         assertEquals(6, plan.meals().size());
-        assertEquals(1.0, plan.meals().stream().mapToDouble(meal ->
-                meal.nutrition().kcal() / plan.total().kcal()).sum(), 0.001);
+        assertEquals(2100, plan.total().kcal(), 0.1);
+        assertTrue(plan.meals().stream().allMatch(meal ->
+                meal.nutrition().kcal() > 150 && meal.ingredients().stream().allMatch(ingredient -> ingredient.grams() >= 1)));
+        assertTrue(plan.meals().stream().mapToDouble(meal -> meal.nutrition().kcal()).sum() >= 2099);
+        assertTrue(plan.meals().stream().mapToDouble(meal -> meal.nutrition().kcal()).sum() <= 2101);
+    }
+
+    @Test
+    void scaledPortionsMatchCalorieTargetsForSingleAndManyMeals() {
+        NutritionTargets target = new NutritionTargets(2400, 150, 280, 75);
+        for (int mealCount : new int[]{1, 3, 5, 8}) {
+            var plan = generator.generate("balanced", Goal.MAINTENANCE, "Bez omezení",
+                    LocalDate.of(2026, 12, 1), target, Set.of(), Set.of(), mealCount);
+
+            assertEquals(mealCount, plan.meals().size());
+            assertEquals(target.kcal(), plan.total().kcal(), 1.0);
+            assertTrue(plan.meals().stream().allMatch(meal -> meal.nutrition().kcal() > 0));
+        }
     }
 
     @Test

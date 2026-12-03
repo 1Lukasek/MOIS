@@ -47,6 +47,7 @@ export default function MealPlanPanel({
 }) {
   const [presets, setPresets] = useState<MealPlanPreset[]>([]);
   const [goal, setGoal] = useState<Goal | null>(null);
+  const [mealsPerDay, setMealsPerDay] = useState<number | null>(null);
   const [presetId, setPresetId] = useState("");
   const [open, setOpen] = useState(false);
   const [loadingPresets, setLoadingPresets] = useState(true);
@@ -74,6 +75,7 @@ export default function MealPlanPanel({
         );
         setPresets(availablePresets);
         setGoal(goals.goal);
+        setMealsPerDay(diet.mealsPerDay);
         const suggested = preferredPreset(diet.dietType, goals.goal);
         setPresetId(compatible.some((preset) => preset.id === suggested)
           ? suggested
@@ -107,7 +109,11 @@ export default function MealPlanPanel({
     setError("");
     setNotice("");
     try {
-      const generated = await generateMealPlan(token, { preset: presetId, date: requestedDate });
+      const generated = await generateMealPlan(token, {
+        preset: presetId,
+        date: requestedDate,
+        mealsPerDay: mealsPerDay ?? undefined,
+      });
       if (activeDate.current === requestedDate) setPlan(generated);
     } catch (cause) {
       if (activeDate.current !== requestedDate) return;
@@ -180,7 +186,9 @@ export default function MealPlanPanel({
             </Button>
           </div>
           <p className="meal-plan-generator-hint">
-            Návrh respektuje uložený typ stravování, alergie, vynechávané potraviny, oblíbené bílkoviny i počet jídel.
+            {mealsPerDay
+              ? `Návrh respektuje tvůj počet ${mealsPerDay} jídel denně, typ stravování, alergie, vynechávané potraviny a oblíbené bílkoviny.`
+              : "Návrh respektuje uložený typ stravování, alergie, vynechávané potraviny a oblíbené bílkoviny."}
           </p>
           {error && <p className="plan-error" role="alert">{error}</p>}
           {plan && (
