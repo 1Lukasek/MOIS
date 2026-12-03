@@ -28,14 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class FoodService {
 
     private static final int MAX_PAGE_SIZE = 100;
-    private static final Locale CS = Locale.forLanguageTag("cs");
-    private static final Collator CZ_COLLATOR = Collator.getInstance(CS);
+    private static final Collator EN_COLLATOR = Collator.getInstance(Locale.ENGLISH);
 
     private final FoodRepository foods;
     private final OffClient off;
     private final FoodNameTranslator translator;
 
-    public FoodSearchResponse search(String q, Collection<String> excludeAllergens, int page, int size) {
+public FoodSearchResponse search(String q, Collection<String> excludeAllergens, int page, int size) {
         Set<String> excluded = knownAllergens(excludeAllergens);
         List<String> excludedTags = excluded.stream()
                 .map(AllergenNames::toTag)
@@ -44,49 +43,44 @@ public class FoodService {
         int normalizedPage = Math.max(page, 0);
         int normalizedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         SearchResponse response = off.search(q, excludedTags, normalizedPage, normalizedSize);
-        List<ProductSearchHit> hits = response.hits() == null
+
+        List<FoodSearchResult> items = response.hits() == null
                 ? List.of()
                 : response.hits().stream()
                         .filter(hit -> hit.code() != null && !hit.code().isBlank()
-                                && (hasText(hit.nameCs()) || hasText(hit.name())))
+                                && hasText(hit.nameEn())
+                                && isEnglishCharactersOnly(hit.nameEn()))
+                        .map(hit -> new FoodSearchResult(
+                                hit.code(),
+                                hit.nameEn().trim(),
+                                hit.brands() == null || hit.brands().isEmpty()
+                                        ? null : String.join(", ", hit.brands()),
+                                hit.quantity()))
                         .toList();
-        List<String> sourceNames = hits.stream()
-                .map(hit -> hasText(hit.nameCs()) ? hit.nameCs().trim() : hit.name().trim())
-                .toList();
-        List<String> translatedNames = translator.translateToCzech(sourceNames);
-        List<FoodSearchResult> items = new ArrayList<>(hits.size());
-        for (int i = 0; i < hits.size(); i++) {
-            ProductSearchHit hit = hits.get(i);
-            items.add(new FoodSearchResult(
-                    hit.code(),
-                    translatedNames.get(i),
-                    hit.brands() == null || hit.brands().isEmpty()
-                            ? null : String.join(", ", hit.brands()),
-                    hit.quantity()));
-        }
+
         return new FoodSearchResponse(items, normalizedPage, normalizedSize, response.count());
     }
 
     @Transactional
     public FoodDto get(String code) {
         Food food = foods.findById(code).orElseGet(() -> fetchAndCache(code));
-        ensureCzechName(food);
+        ensureEnglishName(food);
         return toDto(food);
     }
 
     @Transactional
-    public String ensureCzechName(Food food) {
+    public String ensureEnglishName(Food food) {
         if (!food.isNameTranslated()) {
-            food.setName(translator.translateToCzech(List.of(food.getName())).get(0));
+            food.setName(translator.translateToEnglish(List.of(food.getName())).get(0));
             food.setNameTranslated(true);
             foods.save(food);
         }
         return food.getName();
     }
 
-    /** All Czech allergen names a food can have. */
+    /** All English allergen names a food can have. */
     public List<String> allergens() {
-        return AllergenNames.names().stream().sorted(CZ_COLLATOR).toList();
+        return AllergenNames.names().stream().sorted(EN_COLLATOR).toList();
     }
 
     private static Set<String> knownAllergens(Collection<String> values) {
@@ -94,13 +88,13 @@ public class FoodService {
             return Set.of();
         }
         Set<String> result = values.stream()
-                .map(v -> v.trim().toLowerCase(CS))
+                .map(v -> v.trim().toLowerCase(Locale.ENGLISH))
                 .filter(v -> !v.isEmpty())
                 .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
         Set<String> unknown = new TreeSet<>(result);
         unknown.removeAll(AllergenNames.names());
         if (!unknown.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Neznámý alergen: " + String.join(", ", unknown) + ".");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Unknown allergen: " + String.join(", ", unknown) + ".");
         }
         return result;
     }
@@ -108,23 +102,22 @@ public class FoodService {
     private Food fetchAndCache(String code) {
         ProductDto product = off.getProduct(code);
         if (product == null || !code.equals(product.code())) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Potravina nenalezena.");
+            throw new ApiException(HttpStatus.NOT_FOUND, "Food not found.");
         }
         if (!isUsable(product)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Potravina nemá úplné nutriční hodnoty pro výpočet porce.");
+                    "Food does not have complete nutritional values for portion calculation.");
         }
-        String sourceName = hasText(product.nameCs())
-                ? product.nameCs().trim()
-                : product.name().trim();
-        String czechName = translator.translateToCzech(List.of(sourceName)).get(0);
-        Food food = toFood(product, czechName);
+        String englishName = hasText(product.nameEn())
+                ? product.nameEn().trim()
+                : translator.translateToEnglish(List.of(product.name().trim())).get(0);
+        Food food = toFood(product, englishName);
         return foods.save(food);
     }
 
     private static boolean isUsable(ProductDto product) {
         NutrimentsDto nutrients = product.nutriments();
-        return (hasText(product.nameCs()) || hasText(product.name()))
+        return (hasText(product.nameEn()) || hasText(product.name()))
                 && nutrients != null
                 && valid(nutrients.kcal())
                 && valid(nutrients.protein())
@@ -159,7 +152,7 @@ public class FoodService {
         food.setScans(product.scans() == null ? 0 : product.scans());
         if (product.allergens() != null) {
             product.allergens().stream()
-                    .map(AllergenNames::toCzech)
+                    .map(AllergenNames::toEnglish)
                     .flatMap(java.util.Optional::stream)
                     .forEach(food.getAllergens()::add);
         }
@@ -170,6 +163,10 @@ public class FoodService {
         return new FoodDto(f.getCode(), f.getName(), f.getBrand(), f.getQuantity(),
                 f.getKcal(), f.getProtein(), f.getCarbs(), f.getFat(),
                 f.getSaturatedFat(), f.getSugars(), f.getFiber(), f.getSalt(),
-                f.getAllergens().stream().sorted(CZ_COLLATOR).toList());
+                f.getAllergens().stream().sorted(EN_COLLATOR).toList());
+    }
+
+    private static boolean isEnglishCharactersOnly(String value) {
+        return value.trim().matches("^[\\x20-\\x7E\\u2018\\u2019\\u201C\\u201D\\u2013\\u2014\\u00AE\\u2122\\u00B0]+$");
     }
 }

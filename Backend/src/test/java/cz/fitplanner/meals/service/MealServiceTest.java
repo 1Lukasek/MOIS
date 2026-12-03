@@ -118,7 +118,7 @@ class MealServiceTest {
         meal.setTime(LocalTime.of(8, 0));
         meal.setAmountGrams(new BigDecimal("100"));
         when(meals.findAllByUser_IdAndDateOrderByTimeAscIdAsc(7L, date)).thenReturn(List.of(meal));
-        when(foodService.ensureCzechName(food)).thenAnswer(invocation -> {
+        when(foodService.ensureEnglishName(food)).thenAnswer(invocation -> {
             food.setName("Ovesné vločky");
             return food.getName();
         });

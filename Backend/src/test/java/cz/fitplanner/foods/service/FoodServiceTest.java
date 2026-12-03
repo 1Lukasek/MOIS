@@ -38,14 +38,14 @@ class FoodServiceTest {
                 new ProductSearchHit("111", "English title", "Český název", List.of(), null),
                 new ProductSearchHit("222", "Chocolate spread", "", List.of(), null)),
                 1, 1, 2));
-        when(translator.translateToCzech(List.of("Český název", "Chocolate spread")))
+        when(translator.translateToEnglish(List.of("Český název", "Chocolate spread")))
                 .thenReturn(List.of("Český název", "Čokoládová pomazánka"));
 
         var response = service.search(null, null, 0, 20);
 
         assertEquals(List.of("Český název", "Čokoládová pomazánka"),
                 response.items().stream().map(item -> item.name()).toList());
-        verify(translator).translateToCzech(List.of("Český název", "Chocolate spread"));
+        verify(translator).translateToEnglish(List.of("Český název", "Chocolate spread"));
     }
 
     @Test
@@ -54,7 +54,7 @@ class FoodServiceTest {
         food.setCode("123");
         food.setName("Oat flakes");
         when(foods.findById("123")).thenReturn(Optional.of(food));
-        when(translator.translateToCzech(List.of("Oat flakes")))
+        when(translator.translateToEnglish(List.of("Oat flakes")))
                 .thenReturn(List.of("Ovesné vločky"));
         when(foods.save(food)).thenReturn(food);
 

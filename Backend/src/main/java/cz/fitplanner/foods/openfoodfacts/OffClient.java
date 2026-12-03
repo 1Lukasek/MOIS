@@ -15,9 +15,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class OffClient {
 
     private static final int MAX_PAGE_SIZE = 100;
-    private static final String SEARCH_FIELDS = "code,product_name,product_name_cs,brands,quantity";
+    private static final String SEARCH_FIELDS = "code,product_name,product_name_en,brands,quantity";
     private static final String PRODUCT_FIELDS =
-            "code,product_name,product_name_cs,brands,quantity,allergens_tags,unique_scans_n,nutriments";
+            "code,product_name,product_name_en,brands,quantity,allergens_tags,unique_scans_n,nutriments";
 
     private final RestClient rest;
     private final String searchBaseUrl;
@@ -31,32 +31,26 @@ public class OffClient {
         this.productBaseUrl = productBaseUrl;
     }
 
-    public SearchResponse search(String query, Collection<String> excludeAllergens, int page, int size) {
-        String luceneQuery = "";
+public SearchResponse search(String query, Collection<String> excludeAllergens, int page, int size) {
+        String luceneQuery = "lang:en AND countries:\"en:united-states\"";
         if (query != null && !query.isBlank()) {
             String escaped = query.trim()
                     .replace("\\", "\\\\")
                     .replace("\"", "\\\"");
-            luceneQuery = "\"" + escaped + "\"";
+            luceneQuery += " AND \"" + escaped + "\"";
         }
         if (excludeAllergens != null && !excludeAllergens.isEmpty()) {
             String excluded = excludeAllergens.stream()
                     .map(tag -> "\"" + tag + "\"")
                     .collect(Collectors.joining(" OR "));
-            String allergenClause = "NOT allergens:(" + excluded + ")";
-            luceneQuery = luceneQuery.isBlank()
-                    ? allergenClause
-                    : luceneQuery + " AND " + allergenClause;
+            luceneQuery += " AND NOT allergens:(" + excluded + ")";
         }
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(searchBaseUrl + "/search")
-                .queryParam("langs", "cs", "en")
                 .queryParam("sort_by", "-unique_scans_n")
                 .queryParam("fields", SEARCH_FIELDS)
                 .queryParam("page_size", Math.min(Math.max(size, 1), MAX_PAGE_SIZE))
-                .queryParam("page", page + 1);
-        if (!luceneQuery.isBlank()) {
-            builder.queryParam("q", luceneQuery);
-        }
+                .queryParam("page", page + 1)
+                .queryParam("q", luceneQuery);
         URI uri = builder.build().encode().toUri();
         SearchResponse response = rest.get().uri(uri).retrieve().body(SearchResponse.class);
         return response == null ? new SearchResponse(java.util.List.of(), page + 1, 0, 0) : response;

@@ -66,4 +66,9 @@ public class WorkoutSession {
     public boolean allDone() {
         return !exercises.isEmpty() && exercises.stream().allMatch(e -> e.getDoneAt() != null);
     }
+
+    /** Reps times weight over all the logged sets of the workout. */
+    public double volumeKg() {
+        return exercises.stream().mapToDouble(SessionExercise::volumeKg).sum();
+    }
 }

@@ -26,7 +26,7 @@ services:
   translator:
     image: libretranslate/libretranslate:latest
     environment:
-      LT_LOAD_ONLY: en,cs,de,pl,sk
+      LT_LOAD_ONLY: en,cs,de,pl,sk,fr,es,it
       LT_UPDATE_MODELS: "true"
     volumes:
       - libretranslate-models:/home/libretranslate/.local

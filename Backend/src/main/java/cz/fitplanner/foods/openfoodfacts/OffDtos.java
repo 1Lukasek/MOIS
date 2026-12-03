@@ -16,7 +16,7 @@ public final class OffDtos {
 
     public record ProductSearchHit(String code,
                                    @JsonProperty("product_name") String name,
-                                   @JsonProperty("product_name_cs") String nameCs,
+                                   @JsonProperty("product_name_en") String nameEn,
                                    List<String> brands,
                                    String quantity) {
     }
@@ -26,7 +26,7 @@ public final class OffDtos {
 
     public record ProductDto(String code,
                              @JsonProperty("product_name") String name,
-                             @JsonProperty("product_name_cs") String nameCs,
+                             @JsonProperty("product_name_en") String nameEn,
                              String brands,
                              String quantity,
                              @JsonProperty("allergens_tags") List<String> allergens,

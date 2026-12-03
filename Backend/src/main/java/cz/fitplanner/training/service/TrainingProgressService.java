@@ -1,15 +1,21 @@
 package cz.fitplanner.training.service;
 
 import cz.fitplanner.common.ApiException;
+import cz.fitplanner.training.dto.TrainingDtos.LastSets;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
+import cz.fitplanner.training.dto.TrainingDtos.SetInput;
+import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
 import cz.fitplanner.training.entity.PlanStatus;
 import cz.fitplanner.training.entity.SessionExercise;
+import cz.fitplanner.training.entity.SessionSet;
 import cz.fitplanner.training.entity.TrainingPlan;
 import cz.fitplanner.training.entity.WorkoutSession;
+import cz.fitplanner.training.repository.SessionSetRepository;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
 import cz.fitplanner.training.repository.WorkoutSessionRepository;
+import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,14 +28,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ticking off the exercises of a workout, day by day. The first tick of a day copies the plan workout into a
- * {@link WorkoutSession}; from then on that record is what the day shows and counts, whatever happens to the plan.
- * Taking back the last tick removes the record.
+ * Ticking off the exercises of a workout, day by day, and logging their sets. The first tick of a day copies the plan
+ * workout into a {@link WorkoutSession}; from then on that record is what the day shows and counts, whatever happens
+ * to the plan. Taking back the last tick removes the record, taking back a tick takes the exercise's sets with it.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,10 +44,13 @@ public class TrainingProgressService {
 
     static final String ITEM_NOT_FOUND = "Cvik nenalezen.";
     static final String NOT_IN_RECORD = "Tento cvik v zaznamenaném tréninku není.";
+    static final String NO_SETS = "U tohoto cviku se série nezapisují.";
 
     private final TrainingPlanRepository plans;
     private final WorkoutSessionRepository sessions;
     private final PlanMapper mapper;
+    private final PersonalBests personalBests;
+    private final SessionSetRepository setRepository;
 
     /** Without a plan nothing is planned, but the records of the week still count. */
     @Transactional(readOnly = true)
@@ -58,21 +68,48 @@ public class TrainingProgressService {
         if (record.isPresent()) {
             markInRecord(userId, record.get(), itemId, done);
         } else {
-            TrainingPlan plan = current(userId)
-                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, TrainingPlanService.NO_PLAN));
-            PlanDay day = dayOf(plan, itemId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ITEM_NOT_FOUND));
-            if (date.getDayOfWeek().getValue() != day.getWeekday()) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Tento cvik patří do jiného dne.");
-            }
-            // One day of slack: the user's date can be ahead of the server's around midnight.
-            if (date.isAfter(LocalDate.now().plusDays(1))) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Cvik lze odškrtnout nejdříve v den tréninku.");
-            }
+            PlanDay day = dayFor(userId, date, itemId);
             if (done) {
                 start(userId, date, day, itemId);
             }
         }
         return response(userId, date);
+    }
+
+    /**
+     * Logs the sets of an exercise on a day, replacing the ones logged before. Logging means the exercise was done, so
+     * it is ticked off too, and the record is made if the day has none. An empty list takes the sets back, not the
+     * tick. Only exercises with reps (not timed ones or cardio) have sets.
+     */
+    @Transactional
+    public ProgressResponse logSets(long userId, LocalDate date, long itemId, List<SetInput> input) {
+        SessionExercise item = recordedItem(userId, date, itemId);
+        if (item.getRole() != ExerciseRole.MAIN && item.getRole() != ExerciseRole.ACCESSORY) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, NO_SETS);
+        }
+        if (item.getDoneAt() == null) {
+            item.setDoneAt(Instant.now());
+        }
+        item.getLoggedSets().clear();
+        int number = 1;
+        for (SetInput in : input) {
+            SessionSet set = new SessionSet();
+            set.setExercise(item);
+            set.setSetNumber(number++);
+            set.setReps(in.reps());
+            set.setWeightKg(in.weightKg() == null ? null : in.weightKg().setScale(2, RoundingMode.HALF_UP));
+            item.getLoggedSets().add(set);
+        }
+        return response(userId, date);
+    }
+
+    /** What the user did in the wger exercise the last time before the day, to start from. */
+    @Transactional(readOnly = true)
+    public LastSets lastSets(long userId, int exerciseId, LocalDate before) {
+        return setRepository.latestWithSets(userId, exerciseId, before, PageRequest.of(0, 1)).stream().findFirst()
+                .map(e -> new LastSets(e.getSession().getDoneOn(),
+                        e.getLoggedSets().stream().map(PlanMapper::toLoggedSet).toList()))
+                .orElseGet(() -> new LastSets(null, List.of()));
     }
 
     /** Takes back every tick of the day: the record goes and the workout is unlocked. */
@@ -83,12 +120,7 @@ public class TrainingProgressService {
     }
 
     private void markInRecord(long userId, WorkoutSession record, long itemId, boolean done) {
-        SessionExercise item = record.getExercises().stream()
-                .filter(e -> Objects.equals(e.getPlanExerciseId(), itemId))
-                .findFirst()
-                .orElseThrow(() -> current(userId).flatMap(p -> dayOf(p, itemId)).isPresent()
-                        ? new ApiException(HttpStatus.CONFLICT, NOT_IN_RECORD)
-                        : new ApiException(HttpStatus.NOT_FOUND, ITEM_NOT_FOUND));
+        SessionExercise item = itemOf(userId, record, itemId);
         if (done) {
             if (item.getDoneAt() == null) {
                 item.setDoneAt(Instant.now());
@@ -96,13 +128,49 @@ public class TrainingProgressService {
             return;
         }
         item.setDoneAt(null);
+        item.getLoggedSets().clear();
         if (!record.anyDone()) {
             sessions.delete(record);
         }
     }
 
+    /** The exercise in the record of the day, making the record when the day has none yet. */
+    private SessionExercise recordedItem(long userId, LocalDate date, long itemId) {
+        Optional<WorkoutSession> record = sessions.findByUserIdAndDoneOn(userId, date);
+        if (record.isPresent()) {
+            return itemOf(userId, record.get(), itemId);
+        }
+        WorkoutSession started = start(userId, date, dayFor(userId, date, itemId), itemId);
+        return itemOf(userId, started, itemId);
+    }
+
+    /** The exercise in a record: 409 if it is in the plan but not in the record, 404 if it is nowhere. */
+    private SessionExercise itemOf(long userId, WorkoutSession record, long itemId) {
+        return record.getExercises().stream()
+                .filter(e -> Objects.equals(e.getPlanExerciseId(), itemId))
+                .findFirst()
+                .orElseThrow(() -> current(userId).flatMap(p -> dayOf(p, itemId)).isPresent()
+                        ? new ApiException(HttpStatus.CONFLICT, NOT_IN_RECORD)
+                        : new ApiException(HttpStatus.NOT_FOUND, ITEM_NOT_FOUND));
+    }
+
+    /** The workout of the current plan that has the exercise, if it can be started on that date. */
+    private PlanDay dayFor(long userId, LocalDate date, long itemId) {
+        TrainingPlan plan = current(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, TrainingPlanService.NO_PLAN));
+        PlanDay day = dayOf(plan, itemId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ITEM_NOT_FOUND));
+        if (date.getDayOfWeek().getValue() != day.getWeekday()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tento cvik patří do jiného dne.");
+        }
+        // One day of slack: the user's date can be ahead of the server's around midnight.
+        if (date.isAfter(LocalDate.now().plusDays(1))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cvik lze odškrtnout nejdříve v den tréninku.");
+        }
+        return day;
+    }
+
     /** Copies the workout as it is now into a new record, with the exercise being ticked done. */
-    private void start(long userId, LocalDate date, PlanDay day, long tickedItemId) {
+    private WorkoutSession start(long userId, LocalDate date, PlanDay day, long tickedItemId) {
         WorkoutSession record = new WorkoutSession();
         record.setUserId(userId);
         record.setDoneOn(date);
@@ -126,7 +194,7 @@ public class TrainingProgressService {
             }
             record.getExercises().add(copy);
         }
-        sessions.save(record);
+        return sessions.save(record);
     }
 
     private ProgressResponse response(long userId, LocalDate date) {
@@ -138,9 +206,19 @@ public class TrainingProgressService {
                         .map(SessionExercise::getPlanExerciseId).toList())
                 .orElse(List.of());
 
+        Optional<TrainingPlan> active = current(userId);
+        LocalDate planStart = active
+                .map(plan -> plan.getCreatedAt().atZone(ZoneId.systemDefault()).toLocalDate())
+                .orElse(null);
+        // Days before the plan existed are not part of this week yet, even if a record was logged there.
+        List<WorkoutSession> counting = week;
+        if (planStart != null) {
+            LocalDate start = planStart;
+            counting = week.stream().filter(session -> !session.getDoneOn().isBefore(start)).toList();
+        }
         Set<LocalDate> planned = new HashSet<>();
-        week.forEach(s -> planned.add(s.getDoneOn()));
-        current(userId).ifPresent(plan -> {
+        counting.forEach(session -> planned.add(session.getDoneOn()));
+        active.ifPresent(plan -> {
             LocalDate start = plan.getCreatedAt().atZone(ZoneId.systemDefault()).toLocalDate();
             for (PlanDay day : plan.activeDays()) {
                 LocalDate dayDate = monday.plusDays(day.getWeekday() - 1L);
@@ -149,8 +227,9 @@ public class TrainingProgressService {
                 }
             }
         });
-        int completed = (int) week.stream().filter(WorkoutSession::allDone).count();
-        return new ProgressResponse(date, done, planned.size(), completed, shown.map(mapper::toRecord).orElse(null));
+        int completed = (int) counting.stream().filter(WorkoutSession::allDone).count();
+        return new ProgressResponse(date, done, planned.size(), completed,
+                shown.map(r -> mapper.toRecord(r, personalBests.of(r))).orElse(null));
     }
 
     private static Optional<PlanDay> dayOf(TrainingPlan plan, long itemId) {
