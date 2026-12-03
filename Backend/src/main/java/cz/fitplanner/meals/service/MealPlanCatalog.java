@@ -81,6 +81,14 @@ public class MealPlanCatalog {
         return List.copyOf(recipes.values());
     }
 
+    public List<Food> foods() {
+        return List.copyOf(foods.values());
+    }
+
+    public Food food(String id) {
+        return foods.get(id);
+    }
+
     private static Map<String, Food> readFoods(InputStream in) {
         Map<String, Food> result = new LinkedHashMap<>();
         for (Line line : lines(in, FOODS_RESOURCE, 11)) {

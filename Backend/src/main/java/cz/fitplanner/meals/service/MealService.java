@@ -129,7 +129,7 @@ public class MealService {
 
     private MealResponse toResponse(MealEntry meal) {
         Food food = meal.getFood();
-        foodService.ensureEnglishName(food);
+        foodService.ensureCzechName(food);
         var amount = meal.getAmountGrams();
         return new MealResponse(
                 meal.getId(),

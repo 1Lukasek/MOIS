@@ -15,9 +15,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class OffClient {
 
     private static final int MAX_PAGE_SIZE = 100;
-    private static final String SEARCH_FIELDS = "code,product_name,product_name_en,brands,quantity";
+    private static final String SEARCH_FIELDS = "code,product_name,product_name_en,product_name_cs,brands,quantity";
     private static final String PRODUCT_FIELDS =
-            "code,product_name,product_name_en,brands,quantity,allergens_tags,unique_scans_n,nutriments";
+            "code,product_name,product_name_en,product_name_cs,brands,quantity,allergens_tags,unique_scans_n,nutriments";
 
     private final RestClient rest;
     private final String searchBaseUrl;
@@ -32,7 +32,7 @@ public class OffClient {
     }
 
 public SearchResponse search(String query, Collection<String> excludeAllergens, int page, int size) {
-        String luceneQuery = "lang:en AND countries:\"en:united-states\"";
+        String luceneQuery = "countries:\"en:czech-republic\"";
         if (query != null && !query.isBlank()) {
             String escaped = query.trim()
                     .replace("\\", "\\\\")

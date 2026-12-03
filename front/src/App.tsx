@@ -1717,7 +1717,7 @@ function App() {
                   <h3>Databáze potravin</h3>
                   <p>Vyhledej potravinu a přidej ji do jídelníčku včetně nutričních hodnot.</p>
                   <Button className="outline-button" onClick={openFoodSearch}><Icon name="search" size={16} /> Vyhledat potravinu</Button>
-                  <small>Data poskytuje OpenFoodFacts</small>
+                  <small>Lokální česká databáze + Open Food Facts</small>
                 </article>
               </aside>
             </div>
@@ -1864,7 +1864,7 @@ function App() {
                 <div className="food-result" key={food.code}>
                   <span className="meal-icon"><Icon name="food" size={18} /></span>
                   <div><strong>{food.name}</strong><small>{food.brand || "Open Food Facts"}{food.quantity ? ` · ${food.quantity}` : ""}</small></div>
-                  <span><strong>OFF</strong><small>produkt</small></span>
+                  <span><strong>{food.code.startsWith("catalog:") ? "MÍSTNÍ" : "OFF"}</strong><small>{food.code.startsWith("catalog:") ? "databáze" : "produkt"}</small></span>
                   <Button className="food-add-button" onClick={() => openAddMeal(food)}><Icon name="plus" size={15} /> Přidat</Button>
                 </div>
               ))}
