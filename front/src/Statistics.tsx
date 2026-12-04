@@ -143,6 +143,8 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
   const inPeriod = (date: string) => date >= from;
   // A weighing can be dated a day ahead: settings saved around midnight use the server's date.
   const end = weight.entries.reduce((latestDate, entry) => (entry.date > latestDate ? entry.date : latestDate), today);
+  // The start of the period needs its own year when it reaches back over New Year.
+  const fromYear = from.slice(0, 4) === today.slice(0, 4) ? "" : ` ${from.slice(0, 4)}`;
 
   const workouts = stats.workouts.filter((workout) => inPeriod(workout.date));
   const complete = workouts.filter((workout) => workout.complete).length;
@@ -214,7 +216,7 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
           ))}
         </div>
         <span className="flex min-h-11 items-center gap-2 text-sm text-slate-600">
-          <Icon name="calendar" size={16} />{shortDate(from)} – {shortDate(today)} {parse(today).getFullYear()}
+          <Icon name="calendar" size={16} />{shortDate(from)}{fromYear} – {shortDate(today)} {parse(today).getFullYear()}
         </span>
       </div>
 
@@ -252,7 +254,7 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
           <p className="mt-2 text-sm text-slate-600" role="status">{weightMessage}</p>
           {weights.length > 0
             ? <LineChart from={from} goal={weight.targetKg} points={weights.map((entry) => ({ date: entry.date, value: entry.weightKg }))} title="Hmotnost" to={end} unit="kg" />
-            : <p className="plot-empty">Zapiš svou váhu a tady uvidíš, jak se vyvíjí.</p>}
+            : <p className="plot-empty">{weight.entries.length > 0 ? "Za toto období není zapsaná žádná váha." : "Zapiš svou váhu a tady uvidíš, jak se vyvíjí."}</p>}
         </article>
         <article className="panel consistency-card min-w-0">
           <span className="section-label">TRÉNINKY</span><h2>{period === 12 ? "Po měsících" : "Po týdnech"}</h2>

@@ -55,6 +55,8 @@ export function LineChart({
   const y = (value: number) => ((high - value) / (high - low)) * 100;
   const line = points.map((point, index) => `${index ? "L" : "M"}${x(point.date)} ${y(point.value)}`).join(" ");
   const shown = active !== null ? points[active] : undefined;
+  // The ends of the axis carry their years once it crosses New Year.
+  const axisLabel = (date: string) => from.slice(0, 4) === to.slice(0, 4) ? dayLabel(date) : `${dayLabel(date)} ${date.slice(0, 4)}`;
   // A long series would run its dots together: then only the latest one and the one being read are drawn.
   const crowded = points.length > 12 && (x(points[points.length - 1].date) - x(points[0].date)) / (points.length - 1) < 5;
 
@@ -97,7 +99,7 @@ export function LineChart({
         ))}
         {shown && <Tooltip x={x(shown.date)} y={y(shown.value)} value={`${number(shown.value)} ${unit}`} label={dayLabel(shown.date)} />}
       </div>
-      <div className="plot-axis"><span>{dayLabel(from)}</span><span>{dayLabel(to)}</span></div>
+      <div className="plot-axis"><span>{axisLabel(from)}</span><span>{axisLabel(to)}</span></div>
       {/* The values for screen readers. A table ignores a 1px height and would stretch the page, so a box hides it. */}
       <div className="sr-only">
         <table>
