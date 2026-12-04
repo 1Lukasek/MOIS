@@ -1,9 +1,13 @@
 package cz.fitplanner.training.service;
 
 import cz.fitplanner.common.ApiException;
+import cz.fitplanner.exercises.dto.ExerciseDtos.ExerciseSummary;
+import cz.fitplanner.exercises.service.ExerciseService;
 import cz.fitplanner.training.dto.TrainingDtos.LastSets;
+import cz.fitplanner.training.dto.TrainingDtos.LoadSuggestion;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
 import cz.fitplanner.training.dto.TrainingDtos.SetInput;
+import cz.fitplanner.training.entity.Effort;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
 import cz.fitplanner.training.entity.PlanExercise;
@@ -15,6 +19,7 @@ import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.repository.SessionSetRepository;
 import cz.fitplanner.training.repository.TrainingPlanRepository;
 import cz.fitplanner.training.repository.WorkoutSessionRepository;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -22,8 +27,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -45,12 +52,16 @@ public class TrainingProgressService {
     static final String ITEM_NOT_FOUND = "Cvik nenalezen.";
     static final String NOT_IN_RECORD = "Tento cvik v zaznamenaném tréninku není.";
     static final String NO_SETS = "U tohoto cviku se série nezapisují.";
+    /** Wger equipment id of dumbbells, which take a smaller weight step. */
+    static final int DUMBBELL_ID = 3;
+    private static final LocalDate END_OF_TIME = LocalDate.of(9999, 12, 31);
 
     private final TrainingPlanRepository plans;
     private final WorkoutSessionRepository sessions;
     private final PlanMapper mapper;
     private final PersonalBests personalBests;
     private final SessionSetRepository setRepository;
+    private final ExerciseService exercises;
 
     /** Without a plan nothing is planned, but the records of the week still count. */
     @Transactional(readOnly = true)
@@ -77,12 +88,12 @@ public class TrainingProgressService {
     }
 
     /**
-     * Logs the sets of an exercise on a day, replacing the ones logged before. Logging means the exercise was done, so
-     * it is ticked off too, and the record is made if the day has none. An empty list takes the sets back, not the
-     * tick. Only exercises with reps (not timed ones or cardio) have sets.
+     * Logs the sets of an exercise on a day and how hard they were (may be null), replacing what was logged before.
+     * Logging means the exercise was done, so it is ticked off too, and the record is made if the day has none. An empty
+     * list takes the sets back, not the tick. Only exercises with reps (not timed ones or cardio) have sets.
      */
     @Transactional
-    public ProgressResponse logSets(long userId, LocalDate date, long itemId, List<SetInput> input) {
+    public ProgressResponse logSets(long userId, LocalDate date, long itemId, List<SetInput> input, Effort effort) {
         SessionExercise item = recordedItem(userId, date, itemId);
         if (item.getRole() != ExerciseRole.MAIN && item.getRole() != ExerciseRole.ACCESSORY) {
             throw new ApiException(HttpStatus.BAD_REQUEST, NO_SETS);
@@ -91,6 +102,7 @@ public class TrainingProgressService {
             item.setDoneAt(Instant.now());
         }
         item.getLoggedSets().clear();
+        item.setEffort(input.isEmpty() ? null : effort);
         int number = 1;
         for (SetInput in : input) {
             SessionSet set = new SessionSet();
@@ -103,13 +115,60 @@ public class TrainingProgressService {
         return response(userId, date);
     }
 
-    /** What the user did in the wger exercise the last time before the day, to start from. */
+    /**
+     * What the user did in the wger exercise the last time before the day, to start from, and what to try now. plannedSets,
+     * repsMin and repsMax are what is planned for the day; without them there is no suggestion.
+     */
     @Transactional(readOnly = true)
-    public LastSets lastSets(long userId, int exerciseId, LocalDate before) {
-        return setRepository.latestWithSets(userId, exerciseId, before, PageRequest.of(0, 1)).stream().findFirst()
-                .map(e -> new LastSets(e.getSession().getDoneOn(),
-                        e.getLoggedSets().stream().map(PlanMapper::toLoggedSet).toList()))
-                .orElseGet(() -> new LastSets(null, List.of()));
+    public LastSets lastSets(long userId, int exerciseId, LocalDate before, Integer plannedSets, Integer repsMin,
+                             Integer repsMax) {
+        // A few more than two: a workout may hold the same exercise twice.
+        List<SessionExercise> latest = setRepository.latestWithSets(userId, exerciseId, before, PageRequest.of(0, 5));
+        if (latest.isEmpty()) {
+            return new LastSets(null, List.of(), null);
+        }
+        SessionExercise last = latest.getFirst();
+        LoadSuggestion suggestion = plannedSets == null || repsMin == null ? null
+                : suggestion(last, latest, plannedSets, repsMin, repsMax);
+        return new LastSets(last.getSession().getDoneOn(),
+                last.getLoggedSets().stream().map(PlanMapper::toLoggedSet).toList(), suggestion);
+    }
+
+    /**
+     * What to try the next time, by plan exercise id, for the exercises of the record that have sets and were not
+     * logged on any later day.
+     */
+    private Map<Long, LoadSuggestion> nextTargets(long userId, WorkoutSession record) {
+        Map<Long, LoadSuggestion> next = new HashMap<>();
+        for (SessionExercise item : record.getExercises()) {
+            if (item.getLoggedSets().isEmpty() || item.getRepsMin() == null) {
+                continue;
+            }
+            List<SessionExercise> latest = setRepository.latestWithSets(userId, item.getExerciseId(), END_OF_TIME,
+                    PageRequest.of(0, 5));
+            if (latest.stream().noneMatch(e -> e.getSession().getDoneOn().isAfter(record.getDoneOn()))) {
+                next.put(item.getPlanExerciseId(),
+                        suggestion(item, latest, item.getSets(), item.getRepsMin(), item.getRepsMax()));
+            }
+        }
+        return next;
+    }
+
+    /** What to try after last; latest are the times the exercise was logged, the newest first. */
+    private LoadSuggestion suggestion(SessionExercise last, List<SessionExercise> latest, int plannedSets, int repsMin,
+                                      Integer repsMax) {
+        SessionExercise previous = latest.stream()
+                .filter(e -> e.getSession().getDoneOn().isBefore(last.getSession().getDoneOn()))
+                .findFirst()
+                .orElse(null);
+        return LoadAdaptation.suggest(last, previous, plannedSets, repsMin, repsMax == null ? repsMin : repsMax,
+                stepFor(last.getExerciseId()));
+    }
+
+    private BigDecimal stepFor(int exerciseId) {
+        ExerciseSummary summary = exercises.summaries(Set.of(exerciseId)).get(exerciseId);
+        boolean dumbbell = summary != null && summary.equipment().stream().anyMatch(e -> e.id() == DUMBBELL_ID);
+        return dumbbell ? LoadAdaptation.DUMBBELL_STEP_KG : LoadAdaptation.STEP_KG;
     }
 
     /** Takes back every tick of the day: the record goes and the workout is unlocked. */
@@ -129,6 +188,7 @@ public class TrainingProgressService {
         }
         item.setDoneAt(null);
         item.getLoggedSets().clear();
+        item.setEffort(null);
         if (!record.anyDone()) {
             sessions.delete(record);
         }
@@ -229,7 +289,7 @@ public class TrainingProgressService {
         });
         int completed = (int) counting.stream().filter(WorkoutSession::allDone).count();
         return new ProgressResponse(date, done, planned.size(), completed,
-                shown.map(r -> mapper.toRecord(r, personalBests.of(r))).orElse(null));
+                shown.map(r -> mapper.toRecord(r, personalBests.of(r), nextTargets(userId, r))).orElse(null));
     }
 
     private static Optional<PlanDay> dayOf(TrainingPlan plan, long itemId) {

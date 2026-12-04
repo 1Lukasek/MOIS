@@ -3,6 +3,7 @@ package cz.fitplanner.training.dto;
 import cz.fitplanner.profile.entity.ExperienceLevel;
 import cz.fitplanner.profile.entity.Goal;
 import cz.fitplanner.training.entity.DayType;
+import cz.fitplanner.training.entity.Effort;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanSource;
 import jakarta.validation.Valid;
@@ -72,9 +73,11 @@ public final class TrainingDtos {
     /**
      * An exercise of a workout record as it was planned that day, and whether it is ticked off. exercise.id is the
      * plan exercise it was copied from, the id that ticking refers to. sets are what the user logged (empty when it
-     * is only ticked), bests the personal bests those sets set.
+     * is only ticked), bests the personal bests those sets set. effort is how hard the user found them. next is what
+     * to try the next time, only while this is the latest day the exercise has sets (never in the history).
      */
-    public record LoggedExercise(ExerciseItem exercise, boolean done, List<LoggedSet> sets, List<PersonalBest> bests) {
+    public record LoggedExercise(ExerciseItem exercise, boolean done, List<LoggedSet> sets, List<PersonalBest> bests,
+                                 Effort effort, LoadSuggestion next) {
     }
 
     /**
@@ -208,15 +211,46 @@ public final class TrainingDtos {
             BigDecimal weightKg) {
     }
 
-    /** The sets of an exercise on a day. They replace the ones logged before; an empty list takes them back. */
+    /**
+     * The sets of an exercise on a day and how hard they were (optional). They replace the ones logged before; an empty
+     * list takes them back.
+     */
     public record LogSetsRequest(
             @NotNull(message = "Zadejte série.")
             @Size(max = 20, message = "Cvik může mít nejvýše 20 sérií.")
-            List<@Valid SetInput> sets) {
+            List<@Valid SetInput> sets,
+            Effort effort) {
     }
 
-    /** What the user did in an exercise the last time before a day, to start from. date is null if never. */
-    public record LastSets(LocalDate date, List<LoggedSet> sets) {
+    /** What to change compared with the last time: double progression, steered by how hard it was. */
+    public enum LoadChange {
+        /** Every set reached the top of the range: one step more weight, reps from the bottom again. */
+        INCREASE,
+        /** It was easy: one step more weight right away (body weight: more reps). */
+        EASY,
+        /** Same weight, a rep more. */
+        MORE_REPS,
+        /** The reps were at the top but planned sets were missing: the same again with all of them. */
+        ALL_SETS,
+        /** The last time missed the minimum reps: the same weight once more. */
+        RETRY,
+        /** It was hard: the same weight and reps again. */
+        REPEAT,
+        /** The last two times missed the minimum reps: one step less. */
+        DECREASE,
+        /** It was too hard: one step less (body weight: fewer reps). */
+        TOO_HARD
+    }
+
+    /** The sets to try next. stepKg is the weight added or taken off, null when the weight stays. */
+    public record LoadSuggestion(LoadChange change, BigDecimal stepKg, List<LoggedSet> sets) {
+    }
+
+    /**
+     * What the user did in an exercise the last time before a day, to start from. date is null if never. suggestion is
+     * what to do now, null if never or when the planned sets and reps were not given.
+     */
+    public record LastSets(LocalDate date, List<LoggedSet> sets, LoadSuggestion suggestion) {
     }
 
     public record SavePlanRequest(

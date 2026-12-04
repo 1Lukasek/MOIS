@@ -66,6 +66,11 @@ public class SessionExercise {
     /** Null while the exercise is not ticked off. */
     private Instant doneAt;
 
+    /** How hard the logged sets were, null when the user didn't say. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private Effort effort;
+
     /** The sets the user logged, reps and weight. Empty while the exercise is only ticked off. */
     @OneToMany(mappedBy = "exercise", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("setNumber")

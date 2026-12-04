@@ -38,7 +38,7 @@ import { useHistory } from "./history";
 import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
 import { LoggedSetsInfo } from "./sets";
 import Statistics from "./Statistics";
-import type { LoggedSet, PersonalBest } from "./api";
+import type { Effort, LoggedSet, PersonalBest } from "./api";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
   if (!items.length) return empty ? <p>{empty}</p> : null;
@@ -126,7 +126,7 @@ type PlanDialog =
   | { kind: "delete-plan" }
   | { kind: "save-plan" }
   | { kind: "delete-record"; id: number; title: string; date: string }
-  | { kind: "sets"; item: PlanExercise; date: string; current: LoggedSet[] }
+  | { kind: "sets"; item: PlanExercise; date: string; current: LoggedSet[]; effort: Effort | null }
   | { kind: "workout"; workout: Workout | null }
   | { kind: "delete-workout"; workout: Workout }
   | { kind: "add-exercise"; exercise: ExerciseSummary }
@@ -464,8 +464,8 @@ function App() {
   const nextWorkout = workouts.find((item) => item.weekday > dayWeekday) ?? workouts[0] ?? null;
   const doneIds = new Set(progress?.doneItemIds ?? []);
   const shownRows = dashboardRecord
-    ? dashboardRecord.exercises.map(({ exercise, sets, bests }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests }))
-    : (dashboardWorkout?.exercises ?? []).map((row) => ({ ...row, sets: [] as LoggedSet[], bests: [] as PersonalBest[] }));
+    ? dashboardRecord.exercises.map(({ exercise, sets, bests, effort, next }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests, effort, next }))
+    : (dashboardWorkout?.exercises ?? []).map((row) => ({ ...row, sets: [] as LoggedSet[], bests: [] as PersonalBest[], effort: null, next: null }));
   const shownTitle = dashboardRecord?.title ?? dashboardWorkout?.title ?? "";
   const shownMinutes = dashboardRecord ? dashboardRecord.estimatedMinutes : dashboardWorkout?.minutes ?? 0;
   const shownSets = dashboardRecord
@@ -927,12 +927,13 @@ function App() {
           }} />;
       }
       case "sets": {
-        const { item, date, current } = dialog;
+        const { item, date, current, effort } = dialog;
         return <SetsModal token={authSession.token} exerciseId={item.exerciseId} date={date} exerciseName={item.name}
-          prescription={formatPrescription(item)} plannedSets={item.sets} plannedReps={item.repsMin ?? 10} current={current}
+          prescription={formatPrescription(item)} plannedSets={item.sets} plannedReps={item.repsMin ?? 10}
+          plannedRepsMax={item.repsMax ?? item.repsMin ?? 10} current={current} currentEffort={effort}
           error={dayProgress.error} onCancel={closeDialog}
-          onSubmit={async (sets) => {
-            if (await dayProgress.logSets(item.id, sets)) {
+          onSubmit={async (sets, rating) => {
+            if (await dayProgress.logSets(item.id, sets, rating)) {
               if (activePage === "workouts") void training.refresh();
               setDialog(null);
             }
@@ -1166,8 +1167,8 @@ function App() {
                             {done && <Icon name="check" size={16} />}
                           </button>
                           <span className="exercise-number">{String(index + 1).padStart(2, "0")}</span>
-                          <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small><LoggedSetsInfo bests={exercise.bests} sets={exercise.sets} /></div>
-                          {isRepBased(exercise.item) && <button className="row-action" disabled={selectedDay > today || !progress} onClick={() => setDialog({ kind: "sets", item: exercise.item, date: progressDate, current: exercise.sets })} type="button">{exercise.sets.length ? "Upravit série" : "Zapsat série"}</button>}
+                          <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small><LoggedSetsInfo bests={exercise.bests} next={exercise.next} sets={exercise.sets} /></div>
+                          {isRepBased(exercise.item) && <button className="row-action" disabled={selectedDay > today || !progress} onClick={() => setDialog({ kind: "sets", item: exercise.item, date: progressDate, current: exercise.sets, effort: exercise.effort })} type="button">{exercise.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                           <strong className="exercise-weight">{exercise.rest ? `Pauza ${exercise.rest}` : ""}</strong>
                           {dashboardWorkout && <Button className="row-arrow" onClick={() => openWorkout(dashboardWorkout)}><Icon name="arrow" size={17} /></Button>}
                         </div>
@@ -1307,10 +1308,10 @@ function App() {
                               <strong>{item.name}</strong>
                               <span>{exercise.prescription}</span>
                               {item.muscles.length > 0 && <p>{item.muscles.join(" · ")}</p>}
-                              {logged && <LoggedSetsInfo bests={logged.bests} sets={logged.sets} />}
+                              {logged && <LoggedSetsInfo bests={logged.bests} next={logged.next} sets={logged.sets} />}
                               <div className="exercise-actions">
                                 <button className="row-action" onClick={() => toggleHowTo(item)} type="button">{openHowTo === item.id ? "Skrýt postup" : "Jak cvik provést"}</button>
-                                {isRepBased(item) && <button className="row-action" disabled={!tickable} onClick={() => setDialog({ kind: "sets", item, date: progressDate, current: logged?.sets ?? [] })} type="button">{logged?.sets.length ? "Upravit série" : "Zapsat série"}</button>}
+                                {isRepBased(item) && <button className="row-action" disabled={!tickable} onClick={() => setDialog({ kind: "sets", item, date: progressDate, current: logged?.sets ?? [], effort: logged?.effort ?? null })} type="button">{logged?.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                                 {!selectedWorkout.locked && (
                                   <>
                                     <button aria-label="Posunout výš" className="row-action" disabled={training.busy || index === 0} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "UP")} type="button">↑</button>

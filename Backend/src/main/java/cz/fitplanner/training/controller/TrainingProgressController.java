@@ -42,19 +42,25 @@ public class TrainingProgressController {
         return progressService.mark(CurrentUser.id(authentication), date, itemId, request.done());
     }
 
-    /** Logs the sets (reps and weight) of the plan exercise on the given date; it also ticks the exercise. */
+    /** Logs the sets (reps and weight) of the plan exercise on the given date and how hard they were; it also ticks it. */
     @PutMapping("/{itemId}/sets")
     public ProgressResponse logSets(Authentication authentication, @PathVariable long itemId,
                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                     @Valid @RequestBody LogSetsRequest request) {
-        return progressService.logSets(CurrentUser.id(authentication), date, itemId, request.sets());
+        return progressService.logSets(CurrentUser.id(authentication), date, itemId, request.sets(), request.effort());
     }
 
-    /** What the user did in the wger exercise the last time before the given day, to start from. */
+    /**
+     * What the user did in the wger exercise the last time before the given day, to start from. With sets and repsMin
+     * (what is planned now) also what to try this time.
+     */
     @GetMapping("/last-sets")
     public LastSets lastSets(Authentication authentication, @RequestParam int exerciseId,
-                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate before) {
-        return progressService.lastSets(CurrentUser.id(authentication), exerciseId, before);
+                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate before,
+                             @RequestParam(required = false) Integer sets,
+                             @RequestParam(required = false) Integer repsMin,
+                             @RequestParam(required = false) Integer repsMax) {
+        return progressService.lastSets(CurrentUser.id(authentication), exerciseId, before, sets, repsMin, repsMax);
     }
 
     /** Takes back every tick of the day: its record is removed and the workout is unlocked. */
