@@ -98,14 +98,17 @@ export function LineChart({
         {shown && <Tooltip x={x(shown.date)} y={y(shown.value)} value={`${number(shown.value)} ${unit}`} label={dayLabel(shown.date)} />}
       </div>
       <div className="plot-axis"><span>{dayLabel(from)}</span><span>{dayLabel(to)}</span></div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.date}><th scope="row">{dayLabel(point.date)}</th><td>{number(point.value)} {unit}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* The values for screen readers. A table ignores a 1px height and would stretch the page, so a box hides it. */}
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.date}><th scope="row">{dayLabel(point.date)}</th><td>{number(point.value)} {unit}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
@@ -156,12 +159,14 @@ export function ColumnChart({
         <span>{columns[0]?.label}</span>
         <span>{columns[columns.length - 1]?.label}</span>
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <tbody>
-          {columns.map((column) => <tr key={column.key}><th scope="row">{column.detail}</th><td>{column.value}</td></tr>)}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <tbody>
+            {columns.map((column) => <tr key={column.key}><th scope="row">{column.detail}</th><td>{column.value}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
