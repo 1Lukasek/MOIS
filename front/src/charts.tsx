@@ -50,6 +50,8 @@ export function LineChart({
   const y = (value: number) => ((high - value) / (high - low)) * 100;
   const line = points.map((point, index) => `${index ? "L" : "M"}${x(point.date)} ${y(point.value)}`).join(" ");
   const shown = active !== null ? points[active] : undefined;
+  // A long series would run its dots together: then only the latest one and the one being read are drawn.
+  const crowded = points.length > 12 && (x(points[points.length - 1].date) - x(points[0].date)) / (points.length - 1) < 5;
 
   function pick(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -77,7 +79,7 @@ export function LineChart({
         {points.map((point, index) => (
           <button
             type="button"
-            className="plot-dot"
+            className={crowded && index !== active && index !== points.length - 1 ? "plot-dot quiet" : "plot-dot"}
             key={point.date}
             style={{ left: `${x(point.date)}%`, top: `${y(point.value)}%` }}
             aria-label={`${dayLabel(point.date)} ${number(point.value)} ${unit}`}
