@@ -32,6 +32,7 @@ import { ConfirmModal, ExerciseModal, NewPlanModal, SavePlanModal, SetsModal, Wo
 import DietSettings from "./DietSettings";
 import MealPlanPanel from "./MealPlanPanel";
 import PersonalSettings from "./PersonalSettings";
+import AccountSettings from "./AccountSettings";
 import { useDayProgress, useTrainingPlan } from "./plans";
 import { useHistory } from "./history";
 import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
@@ -1627,6 +1628,7 @@ function App() {
               <nav className="settings-nav" aria-label="Navigace nastavení">
                 {[
                   ["profile", "user", "Osobní údaje"],
+                  ["account", "lock", "Účet a heslo"],
                   ["goals", "activity", "Cíle a plán"],
                   ["nutrition", "food", "Stravování"],
                   ["notifications", "calendar", "Oznámení"],
@@ -1651,6 +1653,8 @@ function App() {
                   <p className="mt-3 text-sm text-slate-600" role="status">{themeMessage || "Volba vzhledu se ukládá automaticky v tomto prohlížeči."}</p>
                 </article>
                 {settingsTab === "profile" && authSession && <PersonalSettings token={authSession.token} onUnauthorized={signOut} />}
+
+                {settingsTab === "account" && authSession && <AccountSettings token={authSession.token} onSessionChanged={acceptSession} onSignedOut={signOut} />}
 
                 {settingsTab === "goals" && authSession && <GoalsSettings token={authSession.token} onUnauthorized={signOut} />}
 

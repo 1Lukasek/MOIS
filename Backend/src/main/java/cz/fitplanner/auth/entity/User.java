@@ -37,4 +37,14 @@ public class User {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    /** Set when the account was deleted: name, e-mail and password are gone, the fitness data stays. */
+    private Instant deletedAt;
+
+    /** Raised by a password change, so that tokens issued before it stop working. Null = 0. */
+    private Integer tokenVersion;
+
+    public int getTokenVersion() {
+        return tokenVersion == null ? 0 : tokenVersion;
+    }
 }
