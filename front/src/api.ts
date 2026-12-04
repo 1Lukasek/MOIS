@@ -628,8 +628,12 @@ export function getTrainingStatistics(token: string): Promise<TrainingStatistics
   return request("/api/training/statistics", token);
 }
 
-/** currentKg is the weight of the profile, entries what was recorded, oldest first. */
-export type WeightHistory = { currentKg: number | null; entries: { date: string; weightKg: number }[] };
+/** currentKg and targetKg are the weight and goal weight of the profile, entries what was recorded, oldest first. */
+export type WeightHistory = {
+  currentKg: number | null;
+  targetKg: number | null;
+  entries: { date: string; weightKg: number }[];
+};
 
 export function getWeightHistory(token: string): Promise<WeightHistory> {
   return request("/api/profile/weight", token);

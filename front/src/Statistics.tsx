@@ -157,6 +157,13 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
   const latest = weights[weights.length - 1];
   const weightChange = latest && latest !== baseline ? latest.weightKg - baseline.weightKg : null;
 
+  // Where the current weight stands against the goal weight from the settings.
+  const toGoal = weight.targetKg !== null && weight.currentKg !== null ? weight.targetKg - weight.currentKg : null;
+  const goalText = weight.targetKg === null ? ""
+    : toGoal === null ? `Cíl ${kg(weight.targetKg)} kg`
+    : Math.abs(toGoal) < 0.05 ? `Jsi na cílové váze ${kg(weight.targetKg)} kg`
+    : `${kg(Math.abs(toGoal))} kg ${toGoal > 0 ? "pod" : "nad"} cílem ${kg(weight.targetKg)} kg`;
+
   const exercises = stats.exercises
     .map((exercise) => ({ ...exercise, days: exercise.days.filter((day) => inPeriod(day.date)) }))
     .filter((exercise) => exercise.days.length > 0)
@@ -189,7 +196,7 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
     ],
     ["Tréninky", String(workouts.length), `z toho ${complete} ${plural(complete, "celý", "celé", "celých")}`, "purple"],
     ["Celkový objem", volumeLabel(volume), lifted ? `Ø ${volumeLabel(volume / lifted)} na trénink` : "ze zapsaných sérií", "orange"],
-    ["Osobní rekordy", String(records.length), "za období", "blue"],
+    ["Osobní rekordy", String(recordRows.length), "za období", "blue"],
   ];
 
   return (
@@ -223,7 +230,10 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
       <div className="charts-grid">
         <article className="panel chart-card min-w-0">
           <div className="panel-heading flex-wrap">
-            <div><span className="section-label">VÝVOJ HMOTNOSTI</span><h2>{weight.currentKg === null ? "–" : `${kg(weight.currentKg)} kg`}</h2></div>
+            <div>
+              <span className="section-label">VÝVOJ HMOTNOSTI</span><h2>{weight.currentKg === null ? "–" : `${kg(weight.currentKg)} kg`}</h2>
+              {goalText && <p className="text-sm text-slate-600">{goalText}</p>}
+            </div>
             <form className="weight-form" onSubmit={saveWeight}>
               <input
                 aria-label="Dnešní hmotnost v kg"
@@ -241,7 +251,7 @@ export default function Statistics({ token, onUnauthorized }: { token: string; o
           </div>
           <p className="mt-2 text-sm text-slate-600" role="status">{weightMessage}</p>
           {weights.length > 0
-            ? <LineChart from={from} points={weights.map((entry) => ({ date: entry.date, value: entry.weightKg }))} title="Hmotnost" to={end} unit="kg" />
+            ? <LineChart from={from} goal={weight.targetKg} points={weights.map((entry) => ({ date: entry.date, value: entry.weightKg }))} title="Hmotnost" to={end} unit="kg" />
             : <p className="plot-empty">Zapiš svou váhu a tady uvidíš, jak se vyvíjí.</p>}
         </article>
         <article className="panel consistency-card min-w-0">

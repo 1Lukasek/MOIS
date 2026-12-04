@@ -34,16 +34,21 @@ export function LineChart({
   to,
   unit,
   title,
+  goal = null,
 }: {
   points: { date: string; value: number }[];
   from: string;
   to: string;
   unit: string;
   title: string;
+  goal?: number | null;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const values = points.map((point) => point.value);
-  const grid = gridValues(Math.min(...values), Math.max(...values));
+  // A goal far from every value would flatten the line, so it is drawn only when it is within 5 of them.
+  const target = goal !== null && goal >= Math.min(...values) - 5 && goal <= Math.max(...values) + 5 ? goal : null;
+  const scale = target === null ? values : [...values, target];
+  const grid = gridValues(Math.min(...scale), Math.max(...scale));
   const [low, , high] = grid;
   const span = Math.max(1, dayNumber(to) - dayNumber(from));
   const x = (date: string) => ((dayNumber(date) - dayNumber(from)) / span) * 100;
@@ -69,6 +74,9 @@ export function LineChart({
         {grid.map((value) => (
           <div className="plot-grid" key={value} style={{ top: `${y(value)}%` }}><span>{number(value)}</span></div>
         ))}
+        {target !== null && (
+          <div className="plot-goal" style={{ top: `${y(target)}%` }}><span>Cíl {number(target)} {unit}</span></div>
+        )}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {points.length > 1 && <>
             <path className="plot-area" d={`${line} L${x(points[points.length - 1].date)} 100 L${x(points[0].date)} 100 Z`} />

@@ -120,7 +120,10 @@ public final class ProfileDtos {
     public record WeightPoint(LocalDate date, BigDecimal weightKg) {
     }
 
-    /** currentKg is the weight of the profile (null until entered), entries what was recorded, the oldest first. */
-    public record WeightHistory(BigDecimal currentKg, List<WeightPoint> entries) {
+    /**
+     * currentKg and targetKg are the weight and the goal weight of the profile (null until entered), entries what was
+     * recorded, the oldest first.
+     */
+    public record WeightHistory(BigDecimal currentKg, BigDecimal targetKg, List<WeightPoint> entries) {
     }
 }

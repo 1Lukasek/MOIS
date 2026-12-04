@@ -366,7 +366,7 @@ const darkThemeClasses = [
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
   "[&_:is(.outline-small.danger,.row-action.danger,.plan-error,.modal-error)]:text-red-300! [&_.history-row_span.partial]:text-amber-300!",
   "[&_.plot-dot]:shadow-[0_0_0_2px_#211d28]! [&_.plot-tip]:bg-[#342b42]!",
-  "[&_:is(.plot-grid>span,.plot-axis,.plot-tip>span,.plot-empty)]:text-slate-300!",
+  "[&_:is(.plot-grid>span,.plot-axis,.plot-tip>span,.plot-empty,.plot-goal>span)]:text-slate-300!",
   "[&_:is(.history-row-button,.meal-detail-button,.settings-nav_button:not(.active)):hover]:bg-[#2b2534]!",
 ].join(" ");
 

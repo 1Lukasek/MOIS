@@ -67,6 +67,7 @@ class ProfileServiceTest {
     @Test
     void loggingTheWeightMakesItCurrentAndReplacesTheEntryOfTheDay() {
         UserProfile profile = new UserProfile(1L);
+        profile.setTargetWeightKg(new BigDecimal("75.0"));
         WeightEntry morning = new WeightEntry(1L, LocalDate.now());
         morning.setWeightKg(new BigDecimal("81.0"));
         when(profiles.findById(1L)).thenReturn(Optional.of(profile));
@@ -77,7 +78,7 @@ class ProfileServiceTest {
 
         verify(weights).save(morning);
         assertEquals(new BigDecimal("80.4"), profile.getWeightKg());
-        assertEquals(new WeightHistory(new BigDecimal("80.4"),
+        assertEquals(new WeightHistory(new BigDecimal("80.4"), new BigDecimal("75.0"),
                 List.of(new WeightPoint(LocalDate.now(), new BigDecimal("80.4")))), result);
     }
 

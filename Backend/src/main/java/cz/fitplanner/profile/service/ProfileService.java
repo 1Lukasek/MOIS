@@ -92,9 +92,10 @@ public class ProfileService {
     }
 
     private WeightHistory history(long userId, UserProfile p) {
-        return new WeightHistory(p.getWeightKg(), weights.findAllByUserIdOrderByMeasuredOn(userId).stream()
-                .map(e -> new WeightPoint(e.getMeasuredOn(), e.getWeightKg()))
-                .toList());
+        return new WeightHistory(p.getWeightKg(), p.getTargetWeightKg(),
+                weights.findAllByUserIdOrderByMeasuredOn(userId).stream()
+                        .map(e -> new WeightPoint(e.getMeasuredOn(), e.getWeightKg()))
+                        .toList());
     }
 
     @Transactional
