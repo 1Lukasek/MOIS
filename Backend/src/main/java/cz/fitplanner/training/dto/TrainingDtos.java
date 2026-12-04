@@ -99,6 +99,30 @@ public final class TrainingDtos {
     public record MarkDoneRequest(boolean done) {
     }
 
+    /** Everything the statistics page needs, from all the workout records. Lists are oldest first. */
+    public record TrainingStatistics(List<WorkoutStat> workouts, List<ExerciseStat> exercises,
+                                     List<RecordEvent> records) {
+    }
+
+    /** One recorded workout; complete = every exercise was ticked off. */
+    public record WorkoutStat(LocalDate date, boolean complete, double volumeKg) {
+    }
+
+    /** An exercise the user has logged sets for. */
+    public record ExerciseStat(int exerciseId, String name, List<ExercisePoint> days) {
+    }
+
+    /**
+     * What a day's sets of an exercise reached. topWeightKg and oneRepMaxKg are 0 without weighted sets, topReps
+     * (body weight only) is 0 without sets without weight.
+     */
+    public record ExercisePoint(LocalDate date, double topWeightKg, double oneRepMaxKg, int topReps, double volumeKg) {
+    }
+
+    /** A personal best and the day it was set. */
+    public record RecordEvent(LocalDate date, int exerciseId, BestType type, double value, double previous) {
+    }
+
     /** Settings a plan is generated from. Same meaning as the goals of the profile. */
     public record PlanSettings(
             @NotNull(message = "Vyberte hlavní cíl.")

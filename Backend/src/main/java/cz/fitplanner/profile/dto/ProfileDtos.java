@@ -105,4 +105,25 @@ public final class ProfileDtos {
 
     public record ProfileResponse(Personal personal, Goals goals, Diet diet) {
     }
+
+    /** The weight of a day, date being the user's today. */
+    public record WeightInput(
+            @NotNull(message = "Zadejte datum.")
+            LocalDate date,
+            @NotNull(message = "Zadejte hmotnost.")
+            @DecimalMin(value = "30.0", message = "Hmotnost musí být 30 až 300 kg.")
+            @DecimalMax(value = "300.0", message = "Hmotnost musí být 30 až 300 kg.")
+            @Digits(integer = 3, fraction = 1, message = "Hmotnost zadejte na jedno desetinné místo.")
+            BigDecimal weightKg) {
+    }
+
+    public record WeightPoint(LocalDate date, BigDecimal weightKg) {
+    }
+
+    /**
+     * currentKg and targetKg are the weight and the goal weight of the profile (null until entered), entries what was
+     * recorded, the oldest first.
+     */
+    public record WeightHistory(BigDecimal currentKg, BigDecimal targetKg, List<WeightPoint> entries) {
+    }
 }

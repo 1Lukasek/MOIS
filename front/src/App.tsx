@@ -36,6 +36,7 @@ import { useDayProgress, useTrainingPlan } from "./plans";
 import { useHistory } from "./history";
 import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
 import { LoggedSetsInfo } from "./sets";
+import Statistics from "./Statistics";
 import type { LoggedSet, PersonalBest } from "./api";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
@@ -252,146 +253,6 @@ const pageCopy: Record<Page, { eyebrow: string; title: string; subtitle: string 
   },
 };
 
-const statisticsMonths = [
-  [18, 16, 101200, 2590, 85.4, 65],
-  [16, 13, 84200, 2520, 85.1, 67.5],
-  [18, 15, 98600, 2560, 84.9, 70],
-  [16, 14, 94300, 2610, 84.6, 72.5],
-  [18, 16, 110400, 2580, 84.4, 75],
-  [16, 14, 99500, 2540, 84.1, 77.5],
-  [18, 15, 108200, 2600, 83.9, 80],
-  [16, 13, 90100, 2530, 83.7, 80],
-  [18, 16, 112600, 2570, 83.5, 82.5],
-  [16, 14, 100500, 2550, 83.3, 82.5],
-  [16, 12, 88950, 2510, 83, 85],
-  [16, 14, 96420, 2548, 82.4, 92.5],
-].map(([planned, completed, volume, calories, weight, bench], index) => ({
-  planned, completed, volume, calories, weight, bench,
-  end: new Date(2023, 10 + index, 16),
-}));
-
-function Statistics({ nutritionTargets }: { nutritionTargets: NutritionTargets | null }) {
-  const [period, setPeriod] = useState<1 | 3 | 12>(1);
-  const rows = statisticsMonths.slice(-period);
-  const latest = rows[rows.length - 1];
-  const previous = statisticsMonths[statisticsMonths.length - period - 1];
-  const startingWeight = previous?.weight ?? 85.8;
-  const startingBench = previous?.bench ?? 62.5;
-  const total = rows.reduce((sum, row) => ({
-    planned: sum.planned + row.planned,
-    completed: sum.completed + row.completed,
-    volume: sum.volume + row.volume,
-    calories: sum.calories + row.calories,
-  }), { planned: 0, completed: 0, volume: 0, calories: 0 });
-  const consistency = Math.round(total.completed / total.planned * 100);
-  const format = (value: number) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 1 });
-  const signed = (value: number) => `${value < 0 ? "−" : "+"}${format(Math.abs(value))}`;
-  const shortDate = (date: Date) => `${date.getDate()}. ${date.getMonth() + 1}.`;
-  const start = new Date(latest.end.getFullYear(), latest.end.getMonth() - period, 16);
-  const weightChange = latest.weight - startingWeight;
-  const benchChange = latest.bench - startingBench;
-  const averageCalories = Math.round(total.calories / rows.length);
-  const points = period === 1
-    ? [0, .25, .5, .75, 1].map((fraction) => ({
-        weight: startingWeight + weightChange * fraction,
-        bench: startingBench + benchChange * fraction,
-        end: new Date(start.getTime() + (latest.end.getTime() - start.getTime()) * fraction),
-      }))
-    : [{ weight: startingWeight, bench: startingBench, end: start }, ...rows];
-  const minWeight = Math.floor(Math.min(...points.map((point) => point.weight)));
-  const maxWeight = Math.ceil(Math.max(...points.map((point) => point.weight)));
-  const path = points.map((point, index) =>
-    `${index === 0 ? "M" : "L"}${index / (points.length - 1) * 600} ${15 + (maxWeight - point.weight) / Math.max(1, maxWeight - minWeight) * 160}`,
-  ).join(" ");
-  const maxBench = Math.max(...points.map((point) => point.bench));
-  const summary = [
-    ["Hmotnost", `${format(latest.weight)} kg`, `${signed(weightChange)} kg za období`, "green"],
-    ["Tréninky", format(total.completed), `z ${total.planned} naplánovaných`, "purple"],
-    ["Celkový objem", `${format(total.volume)} kg`, `Ø ${format(Math.round(total.volume / total.completed))} kg / trénink`, "orange"],
-    ["Průměrný příjem", `${format(averageCalories)} kcal`, nutritionTargets
-      ? `${Math.round(averageCalories / nutritionTargets.kcal * 100)} % cíle`
-      : "Denní cíl nedostupný", "blue"],
-  ];
-
-  return (
-    <section className="page-content">
-      <div className="page-toolbar">
-        <div className="segmented" role="group" aria-label="Období statistik">
-          {([{ value: 1, label: "Poslední měsíc" }, { value: 3, label: "3 měsíce" }, { value: 12, label: "1 rok" }] as const).map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={period === option.value}
-              className={`${period === option.value ? "selected" : ""} min-h-11! text-sm! text-slate-700! focus-visible:ring-2 focus-visible:ring-violet-600`}
-              onClick={() => setPeriod(option.value)}
-            >{option.label}</button>
-          ))}
-        </div>
-        <span className="flex min-h-11 items-center gap-2 text-sm text-slate-600">
-          <Icon name="calendar" size={16} />{shortDate(start)} – {shortDate(latest.end)} {latest.end.getFullYear()}
-        </span>
-      </div>
-      <p className="mb-4 text-sm text-slate-600">Ukázková data · {period === 1 ? "poslední měsíc" : period === 3 ? "poslední 3 měsíce" : "poslední rok"}</p>
-      <div className="stats-summary" aria-live="polite" aria-atomic="true">
-        {summary.map(([label, value, detail, tone]) => (
-          <article className="stat-card min-w-0" key={label}>
-            <span className={`stat-dot ${tone}`} /><p className="pr-3 text-sm! text-slate-600!">{label}</p>
-            <strong>{value}</strong><small className="text-sm! text-slate-600!">{detail}</small>
-          </article>
-        ))}
-      </div>
-      <div className="charts-grid">
-        <article className="panel chart-card min-w-0">
-          <div className="panel-heading">
-            <div><span className="section-label">VÝVOJ HMOTNOSTI</span><h2>{format(latest.weight)} kg</h2></div>
-            <span className="delta text-xs! text-green-800!">{signed(weightChange)} kg</span>
-          </div>
-          <div className="line-chart">
-            <span className="chart-y top text-xs! text-slate-600!">{maxWeight}</span>
-            <span className="chart-y middle text-xs! text-slate-600!">{format((minWeight + maxWeight) / 2)}</span>
-            <span className="chart-y bottom text-xs! text-slate-600!">{minWeight}</span>
-            <svg viewBox="0 0 600 190" preserveAspectRatio="none" role="img" aria-label={`Hmotnost za vybrané období: z ${format(startingWeight)} na ${format(latest.weight)} kg.`}>
-              <defs><linearGradient id="stats-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8c5cf6" stopOpacity=".22" /><stop offset="1" stopColor="#8c5cf6" stopOpacity="0" /></linearGradient></defs>
-              <path d={`${path} L600 190 L0 190Z`} fill="url(#stats-area)" />
-              <path className="chart-line" d={path} />
-            </svg>
-            <div className="chart-labels text-xs! text-slate-600!">
-              {[0, Math.floor((points.length - 1) / 2), points.length - 1].map((index) => <span key={index}>{shortDate(points[index].end)}</span>)}
-            </div>
-          </div>
-        </article>
-        <article className="panel consistency-card min-w-0">
-          <span className="section-label">KONZISTENCE</span><h2>Tréninky za období</h2>
-          <div className="donut" role="img" aria-label={`${consistency} % splněno, ${total.completed} dokončeno z ${total.planned} tréninků.`} style={{ background: `conic-gradient(#8c5cf6 0 ${consistency}%, #ece8ef ${consistency}% 100%)` }}>
-            <span><strong>{consistency} %</strong><small className="text-sm! text-slate-600!">splněno</small></span>
-          </div>
-          <div className="legend flex-wrap text-xs! text-slate-600!"><span><i className="purple" />{total.completed} dokončeno</span><span><i />{total.planned - total.completed} vynecháno</span></div>
-        </article>
-      </div>
-      <div className="bottom-stats">
-        <article className="panel strength-card min-w-0">
-          <div className="panel-heading"><div><span className="section-label">SÍLOVÝ PROGRES</span><h2>Bench press</h2></div><strong>{signed(benchChange)} kg</strong></div>
-          <div className="bar-chart gap-1!" role="img" aria-label={`Bench press: z ${format(startingBench)} na ${format(latest.bench)} kg.`}>
-            {points.map((point, index) => (
-              <div key={index} title={`${shortDate(point.end)} ${format(point.bench)} kg`}>
-                <i style={{ height: `${point.bench / maxBench * 78}%`, background: index === points.length - 1 ? "#8c5cf6" : "#d9ccf6" }} />
-                <span className="text-xs text-slate-600">{points.length > 5 ? (index % 3 === 0 || index === points.length - 1 ? point.end.getMonth() + 1 : "") : shortDate(point.end)}</span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-sm text-slate-600">Maximum na konci období: {format(latest.bench)} kg</p>
-        </article>
-        <article className="panel records-card">
-          <span className="section-label">OSOBNÍ REKORDY ZA OBDOBÍ</span><h2>Nové maximum</h2>
-          {[["Dřep s činkou", "11. října 2024", "120 kg"], ["Bench press", "4. října 2024", `${format(latest.bench)} kg`]].map(([name, date, value]) => (
-            <div className="record" key={name}><span className="metric-icon purple"><Icon name="dumbbell" /></span><div><strong className="text-sm!">{name}</strong><small className="text-xs! text-slate-600!">{date}</small></div><strong>{value}</strong></div>
-          ))}
-        </article>
-      </div>
-    </section>
-  );
-}
-
 function GoalsSettings({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
   const [draft, setDraft] = useState<GoalsDraft | null>(null);
   const [message, setMessage] = useState("");
@@ -496,15 +357,17 @@ const darkThemeClasses = [
   "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.settings-actions,.quiet-hours)]:bg-[#2b2534]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
   "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
-  "[&_:is(.donut,.calorie-ring)]:after:bg-[#211d28]!",
+  "[&_.calorie-ring]:after:bg-[#211d28]!",
   "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span,.meal-plan-generator-controls_label,.history-row_span:first-child)]:text-slate-100!",
-  "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.chart-y,.chart-labels,.legend,.bar-chart_span,.text-slate-600,.text-slate-700,.sets-head,.sets-label,.modal-field>span,.detail-stats_span,.rest-pill)]:text-slate-300!",
+  "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.text-slate-600,.text-slate-700,.sets-head,.sets-label,.modal-field>span,.detail-stats_span,.rest-pill)]:text-slate-300!",
   "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action,.pick-banner,.library-card_div>span,.library-tag,.chip-options_input:checked+span)]:text-violet-300!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:text-violet-200!",
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
   "[&_:is(.outline-small.danger,.row-action.danger,.plan-error,.modal-error)]:text-red-300! [&_.history-row_span.partial]:text-amber-300!",
-  "[&_.line-chart]:bg-[repeating-linear-gradient(to_bottom,#433c4e_0_1px,transparent_1px_63px)]!",
+  "[&_.plot-dot]:shadow-[0_0_0_2px_#211d28]! [&_.plot-tip]:bg-[#342b42]!",
+  "[&_:is(.plot-grid>span,.plot-axis,.plot-tip>span,.plot-empty,.plot-goal>span)]:text-slate-300!",
+  "[&_:is(.history-row-button,.meal-detail-button,.settings-nav_button:not(.active)):hover]:bg-[#2b2534]!",
 ].join(" ");
 
 const authStorageKey = "fitplanner-session";
@@ -739,7 +602,7 @@ function App() {
   }, [authSession, selectedDay]);
 
   useEffect(() => {
-    if (!authSession || !["dashboard", "meals", "stats"].includes(activePage)) {
+    if (!authSession || !["dashboard", "meals"].includes(activePage)) {
       setNutritionTargets(null);
       setNutritionTargetError("");
       return;
@@ -1724,7 +1587,7 @@ function App() {
           </section>
         )}
 
-        {activePage === "stats" && <Statistics nutritionTargets={nutritionTargets} />}
+        {activePage === "stats" && authSession && <Statistics token={authSession.token} onUnauthorized={signOut} />}
 
         {activePage === "ai" && (
           <section className="page-content ai-page">

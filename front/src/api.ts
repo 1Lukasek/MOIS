@@ -611,6 +611,39 @@ export function getLastSets(token: string, exerciseId: number, before: string): 
   return request(`${progressPath}/last-sets?${new URLSearchParams({ exerciseId: String(exerciseId), before }).toString()}`, token);
 }
 
+/** One recorded workout; complete = every exercise was ticked off. */
+export type WorkoutStat = { date: string; complete: boolean; volumeKg: number };
+
+/** What a day's sets of an exercise reached; 0 where there was no such set (topReps: body weight only). */
+export type ExercisePoint = { date: string; topWeightKg: number; oneRepMaxKg: number; topReps: number; volumeKg: number };
+
+export type ExerciseStat = { exerciseId: number; name: string; days: ExercisePoint[] };
+
+export type RecordEvent = PersonalBest & { date: string; exerciseId: number };
+
+/** Everything the statistics page needs about the workouts, from all the records, oldest first. */
+export type TrainingStatistics = { workouts: WorkoutStat[]; exercises: ExerciseStat[]; records: RecordEvent[] };
+
+export function getTrainingStatistics(token: string): Promise<TrainingStatistics> {
+  return request("/api/training/statistics", token);
+}
+
+/** currentKg and targetKg are the weight and goal weight of the profile, entries what was recorded, oldest first. */
+export type WeightHistory = {
+  currentKg: number | null;
+  targetKg: number | null;
+  entries: { date: string; weightKg: number }[];
+};
+
+export function getWeightHistory(token: string): Promise<WeightHistory> {
+  return request("/api/profile/weight", token);
+}
+
+/** Records the weight of today and makes it the current one in the profile. */
+export function logWeight(token: string, date: string, weightKg: number): Promise<WeightHistory> {
+  return request("/api/profile/weight", token, json("PUT", { date, weightKg }));
+}
+
 export function getMeals(token: string, date: string): Promise<MealEntry[]> {
   const params = new URLSearchParams({ date });
   return request(`/api/meals?${params.toString()}`, token);

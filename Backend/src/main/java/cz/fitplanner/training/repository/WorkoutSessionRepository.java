@@ -22,6 +22,9 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     /** From that day on, the latest first. */
     List<WorkoutSession> findAllByUserIdAndDoneOnGreaterThanEqualOrderByDoneOnDesc(Long userId, LocalDate from);
 
+    /** All the workouts of the user, the oldest first. */
+    List<WorkoutSession> findAllByUserIdOrderByDoneOn(Long userId);
+
     /** All the workouts of the user, in the order of the pageable. */
     Page<WorkoutSession> findAllByUserId(Long userId, Pageable pageable);
 

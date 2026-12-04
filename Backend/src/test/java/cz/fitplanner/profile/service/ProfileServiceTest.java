@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,11 +19,16 @@ import cz.fitplanner.exercises.repository.EquipmentRepository;
 import cz.fitplanner.profile.dto.ProfileDtos.Goals;
 import cz.fitplanner.profile.dto.ProfileDtos.Personal;
 import cz.fitplanner.profile.dto.ProfileDtos.ProfileResponse;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightHistory;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightInput;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightPoint;
 import cz.fitplanner.profile.entity.ExperienceLevel;
 import cz.fitplanner.profile.entity.Gender;
 import cz.fitplanner.profile.entity.Goal;
 import cz.fitplanner.profile.entity.UserProfile;
+import cz.fitplanner.profile.entity.WeightEntry;
 import cz.fitplanner.profile.repository.UserProfileRepository;
+import cz.fitplanner.profile.repository.WeightEntryRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,7 +42,55 @@ class ProfileServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final EquipmentRepository equipment = mock(EquipmentRepository.class);
     private final AccountService accounts = mock(AccountService.class);
-    private final ProfileService service = new ProfileService(profiles, equipment, accounts);
+    private final WeightEntryRepository weights = mock(WeightEntryRepository.class);
+    private final ProfileService service = new ProfileService(profiles, equipment, accounts, weights);
+
+    @Test
+    void onlyAChangedWeightIsRecordedWithThePersonalDetails() {
+        Personal input = new Personal("Jana", "Nová", "jana@example.cz",
+                LocalDate.of(1995, 6, 12), Gender.FEMALE, 172, new BigDecimal("68.5"));
+        UserProfile profile = new UserProfile(1L);
+        profile.setWeightKg(new BigDecimal("68.50"));
+        when(accounts.updateIdentity(1L, input.firstName(), input.lastName(), input.email()))
+                .thenReturn(new Account(1L, input.email(), input.firstName(), input.lastName()));
+        when(profiles.findById(1L)).thenReturn(Optional.of(profile));
+
+        service.updatePersonal(1L, input);
+        verify(weights, never()).save(any());
+
+        profile.setWeightKg(new BigDecimal("70.0"));
+        service.updatePersonal(1L, input);
+        verify(weights).save(argThat(entry -> entry.getWeightKg().equals(input.weightKg())
+                && entry.getMeasuredOn().equals(LocalDate.now())));
+    }
+
+    @Test
+    void loggingTheWeightMakesItCurrentAndReplacesTheEntryOfTheDay() {
+        UserProfile profile = new UserProfile(1L);
+        profile.setTargetWeightKg(new BigDecimal("75.0"));
+        WeightEntry morning = new WeightEntry(1L, LocalDate.now());
+        morning.setWeightKg(new BigDecimal("81.0"));
+        when(profiles.findById(1L)).thenReturn(Optional.of(profile));
+        when(weights.findByUserIdAndMeasuredOn(1L, LocalDate.now())).thenReturn(Optional.of(morning));
+        when(weights.findAllByUserIdOrderByMeasuredOn(1L)).thenReturn(List.of(morning));
+
+        WeightHistory result = service.logWeight(1L, new WeightInput(LocalDate.now(), new BigDecimal("80.4")));
+
+        verify(weights).save(morning);
+        assertEquals(new BigDecimal("80.4"), profile.getWeightKg());
+        assertEquals(new WeightHistory(new BigDecimal("80.4"), new BigDecimal("75.0"),
+                List.of(new WeightPoint(LocalDate.now(), new BigDecimal("80.4")))), result);
+    }
+
+    @Test
+    void weightCanOnlyBeLoggedForToday() {
+        for (LocalDate date : List.of(LocalDate.now().minusDays(2), LocalDate.now().plusDays(2))) {
+            ApiException ex = assertThrows(ApiException.class,
+                    () -> service.logWeight(1L, new WeightInput(date, new BigDecimal("80"))));
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        }
+        verify(weights, never()).save(any());
+    }
 
     @Test
     void personalDetailsUpdateAccountAndNutritionProfile() {

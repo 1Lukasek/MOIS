@@ -5,6 +5,8 @@ import cz.fitplanner.profile.dto.ProfileDtos.Diet;
 import cz.fitplanner.profile.dto.ProfileDtos.Goals;
 import cz.fitplanner.profile.dto.ProfileDtos.Personal;
 import cz.fitplanner.profile.dto.ProfileDtos.ProfileResponse;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightHistory;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightInput;
 import cz.fitplanner.profile.service.ProfileService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,5 +42,15 @@ public class ProfileController {
     @PutMapping("/diet")
     public ProfileResponse updateDiet(Authentication auth, @Valid @RequestBody Diet body) {
         return profileService.updateDiet(CurrentUser.id(auth), body);
+    }
+
+    @GetMapping("/weight")
+    public WeightHistory weight(Authentication auth) {
+        return profileService.weightHistory(CurrentUser.id(auth));
+    }
+
+    @PutMapping("/weight")
+    public WeightHistory logWeight(Authentication auth, @Valid @RequestBody WeightInput body) {
+        return profileService.logWeight(CurrentUser.id(auth), body);
     }
 }
