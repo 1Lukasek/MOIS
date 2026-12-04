@@ -36,4 +36,19 @@ public interface SessionSetRepository extends JpaRepository<SessionSet, Long> {
             order by w.doneOn desc""")
     List<SessionExercise> latestWithSets(@Param("userId") Long userId, @Param("exerciseId") Integer exerciseId,
                                          @Param("before") LocalDate before, Pageable pageable);
+
+    /**
+     * The timed exercise that was ticked off last before the day, for the wger exercise id and the seconds the plan
+     * gave it then (page of one). Records from before plannedSeconds was kept hold the plan's seconds in
+     * durationSeconds.
+     */
+    @Query("""
+            select e from SessionExercise e join e.session w
+            where w.userId = :userId and w.doneOn < :before and e.exerciseId = :exerciseId and e.doneAt is not null
+              and e.role = cz.fitplanner.training.entity.ExerciseRole.TIMED
+              and coalesce(e.plannedSeconds, e.durationSeconds) = :plannedSeconds
+            order by w.doneOn desc""")
+    List<SessionExercise> latestTimed(@Param("userId") Long userId, @Param("exerciseId") Integer exerciseId,
+                                      @Param("plannedSeconds") Integer plannedSeconds,
+                                      @Param("before") LocalDate before, Pageable pageable);
 }

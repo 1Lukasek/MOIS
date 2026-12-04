@@ -13,6 +13,7 @@ import {
   logSets as logSetsRequest,
   markExerciseDone,
   movePlanExercise,
+  rateExercise,
   saveCurrentPlan,
   updatePlanExercise,
   updateWorkout,
@@ -20,6 +21,7 @@ import {
   type CreatePlanRequest,
   type DayProgress,
   type Direction,
+  type Effort,
   type Prescription,
   type SetInput,
   type TrainingPlan,
@@ -103,16 +105,28 @@ export function useDayProgress(
     },
 
     /** Logs the sets of an exercise, which also ticks it off. Tells whether it worked. */
-    async logSets(itemId: number, sets: SetInput[]): Promise<boolean> {
+    async logSets(itemId: number, sets: SetInput[], effort: Effort | null): Promise<boolean> {
       if (!token) return false;
       setError("");
       await queue.current;
       try {
-        setProgress(await logSetsRequest(token, itemId, date, sets));
+        setProgress(await logSetsRequest(token, itemId, date, sets, effort));
         return true;
       } catch (cause) {
         fail(cause, "Série se nepodařilo zapsat.");
         return false;
+      }
+    },
+
+    /** Keeps how hard a timed exercise was; null takes the rating back. */
+    async rate(itemId: number, effort: Effort | null) {
+      if (!token) return;
+      setError("");
+      await queue.current;
+      try {
+        setProgress(await rateExercise(token, itemId, date, effort));
+      } catch (cause) {
+        fail(cause, "Hodnocení se nepodařilo uložit.");
       }
     },
 

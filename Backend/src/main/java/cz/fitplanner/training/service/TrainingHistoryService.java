@@ -9,6 +9,7 @@ import cz.fitplanner.training.entity.SessionExercise;
 import cz.fitplanner.training.entity.WorkoutSession;
 import cz.fitplanner.training.repository.WorkoutSessionRepository;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,7 +44,7 @@ public class TrainingHistoryService {
     @Transactional(readOnly = true)
     public WorkoutRecord get(long userId, long id) {
         WorkoutSession record = owned(userId, id);
-        return mapper.toRecord(record, personalBests.of(record));
+        return mapper.toRecord(record, personalBests.of(record), Map.of(), Map.of());
     }
 
     @Transactional

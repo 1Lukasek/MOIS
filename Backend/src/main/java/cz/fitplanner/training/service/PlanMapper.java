@@ -5,6 +5,7 @@ import cz.fitplanner.exercises.dto.ExerciseDtos.Named;
 import cz.fitplanner.exercises.service.ExerciseService;
 import cz.fitplanner.training.dto.TrainingDtos.DayResponse;
 import cz.fitplanner.training.dto.TrainingDtos.ExerciseItem;
+import cz.fitplanner.training.dto.TrainingDtos.LoadSuggestion;
 import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
 import cz.fitplanner.training.dto.TrainingDtos.LoggedSet;
 import cz.fitplanner.training.dto.TrainingDtos.PersonalBest;
@@ -57,9 +58,11 @@ class PlanMapper {
 
     /**
      * A session as the user sees it: exercises in order with their catalog names, what is ticked off, the sets that were
-     * logged and the personal bests (per wger exercise id) those sets set.
+     * logged, the personal bests (per wger exercise id) those sets set and what to try the next time (per plan exercise
+     * id): next for exercises with sets, nextSeconds for timed ones.
      */
-    WorkoutRecord toRecord(WorkoutSession session, Map<Integer, List<PersonalBest>> bests) {
+    WorkoutRecord toRecord(WorkoutSession session, Map<Integer, List<PersonalBest>> bests,
+                           Map<Long, LoadSuggestion> next, Map<Long, Integer> nextSeconds) {
         List<SessionExercise> ordered = session.getExercises().stream()
                 .sorted(Comparator.comparingInt(SessionExercise::getSortOrder))
                 .toList();
@@ -73,7 +76,10 @@ class PlanMapper {
                         e.getDoneAt() != null,
                         e.getLoggedSets().stream().sorted(Comparator.comparingInt(SessionSet::getSetNumber))
                                 .map(PlanMapper::toLoggedSet).toList(),
-                        bests.getOrDefault(e.getExerciseId(), List.of())))
+                        bests.getOrDefault(e.getExerciseId(), List.of()),
+                        e.getEffort(),
+                        next.get(e.getPlanExerciseId()),
+                        nextSeconds.get(e.getPlanExerciseId())))
                 .toList();
         int minutes = ordered.isEmpty() ? 0 : PlanGenerator.minutes(ordered.stream()
                 .map(e -> new PlanGenerator.Item(e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),

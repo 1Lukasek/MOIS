@@ -36,9 +36,9 @@ import AccountSettings from "./AccountSettings";
 import { useDayProgress, useTrainingPlan } from "./plans";
 import { useHistory } from "./history";
 import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
-import { LoggedSetsInfo } from "./sets";
+import { LoggedSetsInfo, TimedRating, TimedTargetInfo } from "./sets";
 import Statistics from "./Statistics";
-import type { LoggedSet, PersonalBest } from "./api";
+import type { Effort, LoggedSet, PersonalBest } from "./api";
 
 function NameTags({ items, empty }: { items: { id: number; name: string }[]; empty?: string }) {
   if (!items.length) return empty ? <p>{empty}</p> : null;
@@ -126,7 +126,7 @@ type PlanDialog =
   | { kind: "delete-plan" }
   | { kind: "save-plan" }
   | { kind: "delete-record"; id: number; title: string; date: string }
-  | { kind: "sets"; item: PlanExercise; date: string; current: LoggedSet[] }
+  | { kind: "sets"; item: PlanExercise; date: string; current: LoggedSet[]; effort: Effort | null }
   | { kind: "workout"; workout: Workout | null }
   | { kind: "delete-workout"; workout: Workout }
   | { kind: "add-exercise"; exercise: ExerciseSummary }
@@ -364,9 +364,10 @@ const darkThemeClasses = [
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
   "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
   "[&_.calorie-ring]:after:bg-[#211d28]!",
-  "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small,.outline-button,.choice-section_legend,.form-grid_label>span,.meal-plan-generator-controls_label,.history-row_span:first-child)]:text-slate-100!",
+  // :not(.danger): these two text lists outrank the red rule below, so delete buttons must be left out of them.
+  "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small:not(.danger),.outline-button,.choice-section_legend,.form-grid_label>span,.meal-plan-generator-controls_label,.history-row_span:first-child)]:text-slate-100!",
   "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.text-slate-600,.text-slate-700,.sets-head,.sets-label,.modal-field>span,.detail-stats_span,.rest-pill)]:text-slate-300!",
-  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action,.pick-banner,.library-card_div>span,.library-tag,.chip-options_input:checked+span)]:text-violet-300!",
+  "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action:not(.danger),.pick-banner,.library-card_div>span,.library-tag,.chip-options_input:checked+span)]:text-violet-300!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
   "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:text-violet-200!",
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
@@ -463,9 +464,18 @@ function App() {
   const dashboardWorkout = beforePlan ? null : dayWorkout;
   const nextWorkout = workouts.find((item) => item.weekday > dayWeekday) ?? workouts[0] ?? null;
   const doneIds = new Set(progress?.doneItemIds ?? []);
+  // The day's time of a timed exercise where it differs from the plan; a record keeps the time it was started with.
+  const timedTarget = (itemId: number, recordSeconds?: number | null) => {
+    const target = progress?.targets[itemId];
+    return target && (recordSeconds === undefined || recordSeconds === target.seconds) ? target : undefined;
+  };
   const shownRows = dashboardRecord
-    ? dashboardRecord.exercises.map(({ exercise, sets, bests }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests }))
-    : (dashboardWorkout?.exercises ?? []).map((row) => ({ ...row, sets: [] as LoggedSet[], bests: [] as PersonalBest[] }));
+    ? dashboardRecord.exercises.map(({ exercise, sets, bests, effort, next, nextSeconds }) => ({ item: exercise, prescription: formatPrescription(exercise), rest: exercise.role === "CARDIO" ? "" : `${exercise.restSeconds} s`, sets, bests, effort, next, nextSeconds, target: timedTarget(exercise.id, exercise.durationSeconds) }))
+    : (dashboardWorkout?.exercises ?? []).map((row) => {
+      const target = timedTarget(row.item.id);
+      const prescription = target ? formatPrescription({ ...row.item, durationSeconds: target.seconds }) : row.prescription;
+      return { ...row, prescription, sets: [] as LoggedSet[], bests: [] as PersonalBest[], effort: null, next: null, nextSeconds: null, target };
+    });
   const shownTitle = dashboardRecord?.title ?? dashboardWorkout?.title ?? "";
   const shownMinutes = dashboardRecord ? dashboardRecord.estimatedMinutes : dashboardWorkout?.minutes ?? 0;
   const shownSets = dashboardRecord
@@ -927,12 +937,13 @@ function App() {
           }} />;
       }
       case "sets": {
-        const { item, date, current } = dialog;
+        const { item, date, current, effort } = dialog;
         return <SetsModal token={authSession.token} exerciseId={item.exerciseId} date={date} exerciseName={item.name}
-          prescription={formatPrescription(item)} plannedSets={item.sets} plannedReps={item.repsMin ?? 10} current={current}
+          prescription={formatPrescription(item)} plannedSets={item.sets} plannedReps={item.repsMin ?? 10}
+          plannedRepsMax={item.repsMax ?? item.repsMin ?? 10} current={current} currentEffort={effort}
           error={dayProgress.error} onCancel={closeDialog}
-          onSubmit={async (sets) => {
-            if (await dayProgress.logSets(item.id, sets)) {
+          onSubmit={async (sets, rating) => {
+            if (await dayProgress.logSets(item.id, sets, rating)) {
               if (activePage === "workouts") void training.refresh();
               setDialog(null);
             }
@@ -1166,8 +1177,13 @@ function App() {
                             {done && <Icon name="check" size={16} />}
                           </button>
                           <span className="exercise-number">{String(index + 1).padStart(2, "0")}</span>
-                          <div className="exercise-name"><strong>{exercise.item.name}</strong><small>{exercise.prescription}</small><LoggedSetsInfo bests={exercise.bests} sets={exercise.sets} /></div>
-                          {isRepBased(exercise.item) && <button className="row-action" disabled={selectedDay > today || !progress} onClick={() => setDialog({ kind: "sets", item: exercise.item, date: progressDate, current: exercise.sets })} type="button">{exercise.sets.length ? "Upravit série" : "Zapsat série"}</button>}
+                          <div className="exercise-name">
+                            <strong>{exercise.item.name}</strong><small>{exercise.prescription}</small>
+                            <LoggedSetsInfo bests={exercise.bests} next={exercise.next} sets={exercise.sets} />
+                            {!done && exercise.target && <TimedTargetInfo target={exercise.target} />}
+                            {done && exercise.nextSeconds != null && <TimedRating disabled={!progress} effort={exercise.effort} nextSeconds={exercise.nextSeconds} onRate={(effort) => void dayProgress.rate(exercise.item.id, effort)} seconds={exercise.item.durationSeconds ?? 0} sets={exercise.item.sets} />}
+                          </div>
+                          {isRepBased(exercise.item) && <button className="row-action" disabled={selectedDay > today || !progress} onClick={() => setDialog({ kind: "sets", item: exercise.item, date: progressDate, current: exercise.sets, effort: exercise.effort })} type="button">{exercise.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                           <strong className="exercise-weight">{exercise.rest ? `Pauza ${exercise.rest}` : ""}</strong>
                           {dashboardWorkout && <Button className="row-arrow" onClick={() => openWorkout(dashboardWorkout)}><Icon name="arrow" size={17} /></Button>}
                         </div>
@@ -1297,6 +1313,10 @@ function App() {
                         const done = doneIds.has(item.id);
                         const tickable = !detailFuture && progress !== null && (!record || (record.planDayId === selectedWorkout.id && record.exercises.some((logged) => logged.exercise.id === item.id)));
                         const logged = tickable && record ? record.exercises.find((entry) => entry.exercise.id === item.id) : undefined;
+                        const target = timedTarget(item.id, logged?.exercise.durationSeconds);
+                        const prescription = item.role !== "TIMED" ? exercise.prescription
+                          : logged ? formatPrescription(logged.exercise)
+                            : target ? formatPrescription({ ...item, durationSeconds: target.seconds }) : exercise.prescription;
                         return (
                           <div className={`detail-exercise with-check ${done ? "done" : ""}`} key={item.id}>
                             <button aria-label={`${done ? "Odebrat odškrtnutí" : "Odškrtnout"}: ${item.name}`} aria-pressed={done} className="check-button" disabled={!tickable} onClick={() => { if (done) setDialog({ kind: "untick", item }); else void toggleExercise(item.id, true); }} title={detailFuture ? "Cviky půjde odškrtávat až v den tréninku." : undefined} type="button">
@@ -1305,12 +1325,14 @@ function App() {
                             <span className="detail-exercise-number">{String(index + 1).padStart(2, "0")}</span>
                             <div className="detail-exercise-main">
                               <strong>{item.name}</strong>
-                              <span>{exercise.prescription}</span>
+                              <span>{prescription}</span>
                               {item.muscles.length > 0 && <p>{item.muscles.join(" · ")}</p>}
-                              {logged && <LoggedSetsInfo bests={logged.bests} sets={logged.sets} />}
+                              {logged && <LoggedSetsInfo bests={logged.bests} next={logged.next} sets={logged.sets} />}
+                              {!done && target && <TimedTargetInfo target={target} />}
+                              {done && logged?.nextSeconds != null && <TimedRating disabled={!tickable} effort={logged.effort} nextSeconds={logged.nextSeconds} onRate={(effort) => void dayProgress.rate(item.id, effort)} seconds={logged.exercise.durationSeconds ?? 0} sets={logged.exercise.sets} />}
                               <div className="exercise-actions">
                                 <button className="row-action" onClick={() => toggleHowTo(item)} type="button">{openHowTo === item.id ? "Skrýt postup" : "Jak cvik provést"}</button>
-                                {isRepBased(item) && <button className="row-action" disabled={!tickable} onClick={() => setDialog({ kind: "sets", item, date: progressDate, current: logged?.sets ?? [] })} type="button">{logged?.sets.length ? "Upravit série" : "Zapsat série"}</button>}
+                                {isRepBased(item) && <button className="row-action" disabled={!tickable} onClick={() => setDialog({ kind: "sets", item, date: progressDate, current: logged?.sets ?? [], effort: logged?.effort ?? null })} type="button">{logged?.sets.length ? "Upravit série" : "Zapsat série"}</button>}
                                 {!selectedWorkout.locked && (
                                   <>
                                     <button aria-label="Posunout výš" className="row-action" disabled={training.busy || index === 0} onClick={() => void training.moveExercise(selectedWorkout.id, item.id, "UP")} type="button">↑</button>
