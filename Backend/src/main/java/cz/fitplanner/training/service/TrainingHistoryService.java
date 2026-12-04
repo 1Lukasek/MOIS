@@ -44,7 +44,7 @@ public class TrainingHistoryService {
     @Transactional(readOnly = true)
     public WorkoutRecord get(long userId, long id) {
         WorkoutSession record = owned(userId, id);
-        return mapper.toRecord(record, personalBests.of(record), Map.of());
+        return mapper.toRecord(record, personalBests.of(record), Map.of(), Map.of());
     }
 
     @Transactional

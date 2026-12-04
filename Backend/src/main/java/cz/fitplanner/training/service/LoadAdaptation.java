@@ -26,8 +26,21 @@ final class LoadAdaptation {
     private static final int REPS_STEP = 2;
     private static final int MAX_REPS = 100;
     private static final int MAX_SETS = 20;
+    private static final int MIN_SECONDS = 5;
+    private static final int MAX_SECONDS = 600;
 
     private LoadAdaptation() {
+    }
+
+    /** Timed exercises have no reps or weight to judge, so only the rating moves the seconds of a set. */
+    static int nextSeconds(int seconds, Effort effort) {
+        int change = effort == null ? 0 : switch (effort) {
+            case EASY -> 10;
+            case OK -> 5;
+            case HARD -> 0;
+            case TOO_HARD -> -10;
+        };
+        return Math.clamp(seconds + change, MIN_SECONDS, Math.max(seconds, MAX_SECONDS));
     }
 
     /**

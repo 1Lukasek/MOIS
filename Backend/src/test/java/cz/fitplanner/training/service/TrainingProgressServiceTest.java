@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -24,6 +25,7 @@ import cz.fitplanner.training.dto.TrainingDtos.LoggedExercise;
 import cz.fitplanner.training.dto.TrainingDtos.LoggedSet;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
 import cz.fitplanner.training.dto.TrainingDtos.SetInput;
+import cz.fitplanner.training.dto.TrainingDtos.TimedTarget;
 import cz.fitplanner.training.dto.TrainingDtos.WorkoutRecord;
 import cz.fitplanner.training.entity.Effort;
 import cz.fitplanner.training.entity.ExerciseRole;
@@ -42,6 +44,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -435,6 +438,47 @@ class TrainingProgressServiceTest {
         assertNull(unticked.effort());
         assertNull(unticked.next(), "no sets, no target");
         assertNull(service.logSets(5L, MONDAY, 100L, List.of(), Effort.HARD).record().exercises().getFirst().effort());
+    }
+
+    @Test
+    void theRatingOfATimedExerciseSetsItsTimeTheNextTime() {
+        PlanExercise plank = workout(10L, 1, 100L).getExercises().getFirst();
+        plank.setRole(ExerciseRole.TIMED);
+        plank.setDurationSeconds(30);
+        when(setRepository.latestTimed(eq(5L), eq(73), anyInt(), any(), any())).thenAnswer(inv -> stored.reversed().stream()
+                .filter(s -> s.getDoneOn().isBefore(inv.getArgument(3)))
+                .flatMap(s -> s.getExercises().stream())
+                .filter(e -> e.getDoneAt() != null && Objects.equals(e.getPlannedSeconds(), inv.getArgument(2)))
+                .toList());
+        LocalDate nextMonday = MONDAY.plusDays(7);
+
+        LoggedExercise first = service.rate(5L, MONDAY, 100L, Effort.EASY).record().exercises().getFirst();
+        assertTrue(first.done(), "rating ticks it");
+        assertEquals(30, first.exercise().durationSeconds());
+        assertEquals(40, first.nextSeconds());
+
+        ProgressResponse before = service.progress(5L, nextMonday);
+        assertEquals(Map.of(100L, new TimedTarget(40, 30, Effort.EASY)), before.targets());
+
+        ProgressResponse ticked = service.mark(5L, nextMonday, 100L, true);
+        LoggedExercise second = ticked.record().exercises().getFirst();
+        assertEquals(40, second.exercise().durationSeconds(), "the record holds the time aimed for");
+        assertEquals(40, second.nextSeconds(), "not rated, nothing changes");
+        assertEquals(before.targets(), ticked.targets(), "why the time differs is still known");
+        assertNull(service.progress(5L, MONDAY).record().exercises().getFirst().nextSeconds(), "done again since");
+
+        plank.setDurationSeconds(60);
+        assertTrue(service.progress(5L, nextMonday.plusDays(7)).targets().isEmpty(), "a time changed in the plan wins");
+    }
+
+    @Test
+    void onlyTimedExercisesAreRatedOnTheirOwn() {
+        workout(10L, 1, 100L);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.rate(5L, MONDAY, 100L, Effort.OK));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        assertEquals(TrainingProgressService.NOT_TIMED, ex.getMessage());
     }
 
     private static List<Long> ids(WorkoutRecord record) {

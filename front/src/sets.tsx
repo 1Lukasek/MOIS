@@ -1,5 +1,55 @@
-import type { LoadSuggestion, LoggedSet, PersonalBest } from "./api";
+import type { Effort, LoadSuggestion, LoggedSet, PersonalBest, TimedTarget } from "./api";
 import { Icon } from "./ui";
+
+const effortOptions: [Effort, string][] = [["EASY", "Lehké"], ["OK", "Akorát"], ["HARD", "Těžké"], ["TOO_HARD", "Moc těžké"]];
+
+/** How hard an exercise was; clicking the chosen answer again takes it back. */
+export function EffortButtons({ effort, disabled = false, onChange }: {
+  effort: Effort | null;
+  disabled?: boolean;
+  onChange: (effort: Effort | null) => void;
+}) {
+  return (
+    <div aria-label="Jak těžké to bylo?" className="segmented effort-segmented" role="group">
+      {effortOptions.map(([value, label]) => (
+        <button aria-pressed={effort === value} className={effort === value ? "selected" : ""} disabled={disabled} key={value} onClick={() => onChange(effort === value ? null : value)} type="button">{label}</button>
+      ))}
+    </div>
+  );
+}
+
+const lastTimeReasons: Record<Effort, string> = {
+  EASY: "minule to bylo lehké",
+  OK: "minule to bylo akorát",
+  HARD: "minule to bylo těžké",
+  TOO_HARD: "minule to bylo moc těžké",
+};
+
+/** Why a timed exercise has another time than in the plan. */
+export function TimedTargetInfo({ target }: { target: TimedTarget }) {
+  const reason = target.lastEffort ? lastTimeReasons[target.lastEffort] : "podle minulého tréninku";
+  return <small className="next-target"><b>Upravený čas:</b> {reason}, v plánu je {target.plannedSeconds} s.</small>;
+}
+
+/** Under a ticked timed exercise: how hard it was, and the time per set that follows for the next time. */
+export function TimedRating({ sets, seconds, nextSeconds, effort, disabled, onRate }: {
+  sets: number;
+  seconds: number;
+  nextSeconds: number;
+  effort: Effort | null;
+  disabled: boolean;
+  onRate: (effort: Effort | null) => void;
+}) {
+  const difference = nextSeconds - seconds;
+  const change = difference === 0 ? "stejně" : difference > 0 ? `+${difference} s` : `−${-difference} s`;
+  return (
+    <div className="timed-rating">
+      <small className="next-target">Jak těžké to bylo? Podle toho se nastaví čas na příště.</small>
+      <EffortButtons disabled={disabled} effort={effort} onChange={onRate} />
+      <small className="next-target"><b>Příště:</b> {sets} × {nextSeconds} s ({change})</small>
+    </div>
+  );
+}
 
 /** 62,5 for 62.5, without trailing zeros. */
 export function kg(value: number): string {

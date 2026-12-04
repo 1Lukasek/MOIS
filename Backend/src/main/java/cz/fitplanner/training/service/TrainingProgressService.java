@@ -7,6 +7,7 @@ import cz.fitplanner.training.dto.TrainingDtos.LastSets;
 import cz.fitplanner.training.dto.TrainingDtos.LoadSuggestion;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
 import cz.fitplanner.training.dto.TrainingDtos.SetInput;
+import cz.fitplanner.training.dto.TrainingDtos.TimedTarget;
 import cz.fitplanner.training.entity.Effort;
 import cz.fitplanner.training.entity.ExerciseRole;
 import cz.fitplanner.training.entity.PlanDay;
@@ -52,6 +53,7 @@ public class TrainingProgressService {
     static final String ITEM_NOT_FOUND = "Cvik nenalezen.";
     static final String NOT_IN_RECORD = "Tento cvik v zaznamenaném tréninku není.";
     static final String NO_SETS = "U tohoto cviku se série nezapisují.";
+    static final String NOT_TIMED = "Samostatné hodnocení mají jen série na čas.";
     /** Wger equipment id of dumbbells, which take a smaller weight step. */
     static final int DUMBBELL_ID = 3;
     private static final LocalDate END_OF_TIME = LocalDate.of(9999, 12, 31);
@@ -116,6 +118,23 @@ public class TrainingProgressService {
     }
 
     /**
+     * Keeps how hard a timed exercise was on a day (null takes it back), which sets its time for the next time. Rating
+     * means it was done, so it is ticked off too, like logging sets.
+     */
+    @Transactional
+    public ProgressResponse rate(long userId, LocalDate date, long itemId, Effort effort) {
+        SessionExercise item = recordedItem(userId, date, itemId);
+        if (item.getRole() != ExerciseRole.TIMED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, NOT_TIMED);
+        }
+        if (item.getDoneAt() == null) {
+            item.setDoneAt(Instant.now());
+        }
+        item.setEffort(effort);
+        return response(userId, date);
+    }
+
+    /**
      * What the user did in the wger exercise the last time before the day, to start from, and what to try now. plannedSets,
      * repsMin and repsMax are what is planned for the day; without them there is no suggestion.
      */
@@ -163,6 +182,59 @@ public class TrainingProgressService {
                 .orElse(null);
         return LoadAdaptation.suggest(last, previous, plannedSets, repsMin, repsMax == null ? repsMin : repsMax,
                 stepFor(last.getExerciseId()));
+    }
+
+    /** The seconds for the next time, by plan exercise id, for the ticked timed exercises not done on a later day. */
+    private Map<Long, Integer> nextSeconds(long userId, WorkoutSession record) {
+        Map<Long, Integer> next = new HashMap<>();
+        for (SessionExercise item : record.getExercises()) {
+            if (item.getRole() != ExerciseRole.TIMED || item.getDoneAt() == null || item.getDurationSeconds() == null) {
+                continue;
+            }
+            int planned = item.getPlannedSeconds() != null ? item.getPlannedSeconds() : item.getDurationSeconds();
+            boolean doneSince = latestTimed(userId, item.getExerciseId(), planned, END_OF_TIME)
+                    .filter(latest -> latest.getSession().getDoneOn().isAfter(record.getDoneOn()))
+                    .isPresent();
+            if (!doneSince) {
+                next.put(item.getPlanExerciseId(),
+                        LoadAdaptation.nextSeconds(item.getDurationSeconds(), item.getEffort()));
+            }
+        }
+        return next;
+    }
+
+    /** What to aim for in the timed exercises of the date's workout, where that differs from the plan. */
+    private Map<Long, TimedTarget> timedTargets(long userId, LocalDate date, TrainingPlan plan) {
+        Map<Long, TimedTarget> targets = new HashMap<>();
+        for (PlanDay day : plan.activeDays()) {
+            if (day.getWeekday() != date.getDayOfWeek().getValue()) {
+                continue;
+            }
+            for (PlanExercise e : day.activeExercises()) {
+                if (e.getRole() != ExerciseRole.TIMED || e.getDurationSeconds() == null) {
+                    continue;
+                }
+                timedTarget(userId, e.getExerciseId(), e.getDurationSeconds(), date)
+                        .filter(target -> target.seconds() != e.getDurationSeconds())
+                        .ifPresent(target -> targets.put(e.getId(), target));
+            }
+        }
+        return targets;
+    }
+
+    /**
+     * The time done the last time before the date, moved by how hard it was. Empty if the exercise was never done with
+     * this time in the plan: a time changed in the plan starts over from the plan.
+     */
+    private Optional<TimedTarget> timedTarget(long userId, int exerciseId, int plannedSeconds, LocalDate before) {
+        return latestTimed(userId, exerciseId, plannedSeconds, before)
+                .map(last -> new TimedTarget(LoadAdaptation.nextSeconds(last.getDurationSeconds(), last.getEffort()),
+                        plannedSeconds, last.getEffort()));
+    }
+
+    private Optional<SessionExercise> latestTimed(long userId, int exerciseId, int plannedSeconds, LocalDate before) {
+        return setRepository.latestTimed(userId, exerciseId, plannedSeconds, before, PageRequest.of(0, 1)).stream()
+                .findFirst();
     }
 
     private BigDecimal stepFor(int exerciseId) {
@@ -249,6 +321,12 @@ public class TrainingProgressService {
             copy.setRepsMax(e.getRepsMax());
             copy.setRestSeconds(e.getRestSeconds());
             copy.setDurationSeconds(e.getDurationSeconds());
+            if (e.getRole() == ExerciseRole.TIMED && e.getDurationSeconds() != null) {
+                // The record keeps the time aimed for that day, so the next time builds on it.
+                copy.setPlannedSeconds(e.getDurationSeconds());
+                timedTarget(userId, e.getExerciseId(), e.getDurationSeconds(), date)
+                        .ifPresent(target -> copy.setDurationSeconds(target.seconds()));
+            }
             if (Objects.equals(e.getId(), tickedItemId)) {
                 copy.setDoneAt(Instant.now());
             }
@@ -288,8 +366,11 @@ public class TrainingProgressService {
             }
         });
         int completed = (int) counting.stream().filter(WorkoutSession::allDone).count();
+        Map<Long, TimedTarget> targets = active.map(plan -> timedTargets(userId, date, plan)).orElse(Map.of());
         return new ProgressResponse(date, done, planned.size(), completed,
-                shown.map(r -> mapper.toRecord(r, personalBests.of(r), nextTargets(userId, r))).orElse(null));
+                shown.map(r -> mapper.toRecord(r, personalBests.of(r), nextTargets(userId, r), nextSeconds(userId, r)))
+                        .orElse(null),
+                targets);
     }
 
     private static Optional<PlanDay> dayOf(TrainingPlan plan, long itemId) {

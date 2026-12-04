@@ -125,6 +125,17 @@ class LoadAdaptationTest {
         assertEquals("8x 7x 1x", text(tooHard));
     }
 
+    @Test
+    void theRatingMovesTheSecondsOfATimedExercise() {
+        assertEquals(40, LoadAdaptation.nextSeconds(30, Effort.EASY));
+        assertEquals(35, LoadAdaptation.nextSeconds(30, Effort.OK));
+        assertEquals(30, LoadAdaptation.nextSeconds(30, Effort.HARD));
+        assertEquals(20, LoadAdaptation.nextSeconds(30, Effort.TOO_HARD));
+        assertEquals(30, LoadAdaptation.nextSeconds(30, null), "no answer changes nothing");
+        assertEquals(5, LoadAdaptation.nextSeconds(10, Effort.TOO_HARD));
+        assertEquals(600, LoadAdaptation.nextSeconds(595, Effort.EASY));
+    }
+
     private static SessionExercise rated(Effort effort, String sets) {
         SessionExercise exercise = done(8, sets);
         exercise.setEffort(effort);

@@ -564,7 +564,8 @@ export type Effort = "EASY" | "OK" | "HARD" | "TOO_HARD";
 /**
  * An exercise of a workout record as it was planned that day. exercise.id is the plan exercise it was copied from, the id
  * ticking refers to. sets are what the user logged (empty when it is only ticked), bests the personal bests those sets
- * set. effort is how hard it was (null = not said), next what to try next time (null without sets, or once done again).
+ * set. effort is how hard it was (null = not said), next what to try next time (null without sets, or once done again),
+ * nextSeconds the same for a ticked timed exercise.
  */
 export type LoggedExercise = {
   exercise: PlanExercise;
@@ -573,7 +574,11 @@ export type LoggedExercise = {
   bests: PersonalBest[];
   effort: Effort | null;
   next: LoadSuggestion | null;
+  nextSeconds: number | null;
 };
+
+/** The seconds per set to aim for in a timed exercise, the seconds in the plan and how hard it was the last time. */
+export type TimedTarget = { seconds: number; plannedSeconds: number; lastEffort: Effort | null };
 
 /** A workout as it was done on a date, kept apart from the plan: later changes to the plan don't touch it. planDayId is the plan workout it was copied from. volumeKg is reps times weight over the logged sets. */
 export type WorkoutRecord = {
@@ -599,13 +604,18 @@ export type LoadSuggestion = {
 /** What the user did in an exercise the last time before a day; date and suggestion are null if never. */
 export type LastSets = { date: string | null; sets: LoggedSet[]; suggestion: LoadSuggestion | null };
 
-/** What is ticked off on date (ids of plan exercises), the record of that day (null while nothing is ticked) and the week of that date: days planned and workouts fully ticked. */
+/**
+ * What is ticked off on date (ids of plan exercises), the record of that day (null while nothing is ticked) and the week
+ * of that date: days planned and workouts fully ticked. targets, by plan exercise id: timed exercises whose time for the
+ * day differs from the plan.
+ */
 export type DayProgress = {
   date: string;
   doneItemIds: number[];
   weekPlanned: number;
   weekCompleted: number;
   record: WorkoutRecord | null;
+  targets: Record<number, TimedTarget>;
 };
 
 const progressPath = "/api/training/progress";
@@ -633,6 +643,12 @@ export function logSets(token: string, itemId: number, date: string, sets: SetIn
   effort: Effort | null): Promise<DayProgress> {
   return request(`${progressPath}/${itemId}/sets?${new URLSearchParams({ date }).toString()}`, token,
     json("PUT", { sets, effort }));
+}
+
+/** How hard a timed plan exercise was on a day (null takes it back). It also ticks the exercise off. */
+export function rateExercise(token: string, itemId: number, date: string, effort: Effort | null): Promise<DayProgress> {
+  return request(`${progressPath}/${itemId}/effort?${new URLSearchParams({ date }).toString()}`, token,
+    json("PUT", { effort }));
 }
 
 /** What the user did in the wger exercise the last time before a day, and what to try with the planned sets and reps. */

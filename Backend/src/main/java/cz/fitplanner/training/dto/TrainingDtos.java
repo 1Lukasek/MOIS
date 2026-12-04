@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** API shapes of the training module. Names and titles are Czech. */
@@ -73,11 +74,19 @@ public final class TrainingDtos {
     /**
      * An exercise of a workout record as it was planned that day, and whether it is ticked off. exercise.id is the
      * plan exercise it was copied from, the id that ticking refers to. sets are what the user logged (empty when it
-     * is only ticked), bests the personal bests those sets set. effort is how hard the user found them. next is what
-     * to try the next time, only while this is the latest day the exercise has sets (never in the history).
+     * is only ticked), bests the personal bests those sets set. effort is how hard the user found them (or the timed
+     * exercise). next is what to try the next time, only while this is the latest day the exercise has sets;
+     * nextSeconds the same for a ticked timed exercise, seconds per set. Neither is in the history.
      */
     public record LoggedExercise(ExerciseItem exercise, boolean done, List<LoggedSet> sets, List<PersonalBest> bests,
-                                 Effort effort, LoadSuggestion next) {
+                                 Effort effort, LoadSuggestion next, Integer nextSeconds) {
+    }
+
+    /**
+     * The seconds per set to aim for in a timed exercise, the seconds in the plan and how hard it was the last time
+     * (null if not said).
+     */
+    public record TimedTarget(int seconds, int plannedSeconds, Effort lastEffort) {
     }
 
     /**
@@ -93,10 +102,15 @@ public final class TrainingDtos {
      * What was ticked off on date: the ids of the plan exercises and the record of that day (null while nothing is
      * ticked), plus the progress of the week of that date, Monday to Sunday. weekPlanned = days on or after the
      * plan was created that have a record or a current-plan workout with exercises, weekCompleted = those records
-     * with every exercise ticked.
+     * with every exercise ticked. targets, by plan exercise id, are the timed exercises of that weekday whose time
+     * for the day differs from the plan.
      */
     public record ProgressResponse(LocalDate date, List<Long> doneItemIds, int weekPlanned, int weekCompleted,
-                                   WorkoutRecord record) {
+                                   WorkoutRecord record, Map<Long, TimedTarget> targets) {
+    }
+
+    /** How hard a timed exercise was; null takes the rating back. */
+    public record RateRequest(Effort effort) {
     }
 
     public record MarkDoneRequest(boolean done) {

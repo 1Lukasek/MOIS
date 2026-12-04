@@ -13,6 +13,7 @@ import {
   logSets as logSetsRequest,
   markExerciseDone,
   movePlanExercise,
+  rateExercise,
   saveCurrentPlan,
   updatePlanExercise,
   updateWorkout,
@@ -114,6 +115,18 @@ export function useDayProgress(
       } catch (cause) {
         fail(cause, "Série se nepodařilo zapsat.");
         return false;
+      }
+    },
+
+    /** Keeps how hard a timed exercise was; null takes the rating back. */
+    async rate(itemId: number, effort: Effort | null) {
+      if (!token) return;
+      setError("");
+      await queue.current;
+      try {
+        setProgress(await rateExercise(token, itemId, date, effort));
+      } catch (cause) {
+        fail(cause, "Hodnocení se nepodařilo uložit.");
       }
     },
 

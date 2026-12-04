@@ -18,7 +18,7 @@ import {
   type WorkoutRequest,
 } from "./api";
 import { GoalsFields, defaultGoals, goalLabels, toDraft, toSettings, type GoalsDraft } from "./goals";
-import { formatSets, kg, suggestionReason } from "./sets";
+import { EffortButtons, formatSets, kg, suggestionReason } from "./sets";
 import { Button, Icon } from "./ui";
 
 type Busy = { busy: boolean; error: string };
@@ -477,12 +477,11 @@ const rowsOf = (sets: { reps: number; weightKg: number | null }[]): SetRow[] =>
 
 const emptyRows = (count: number): SetRow[] => Array.from({ length: count }, () => ({ reps: "", weight: "" }));
 
-const effortOptions: [Effort, string][] = [["EASY", "Lehké"], ["OK", "Akorát"], ["HARD", "Těžké"], ["TOO_HARD", "Moc těžké"]];
-
 /**
  * Logs the sets of an exercise: the reps and weight of each, and optionally how hard it was. The fields hold only what
  * was done: what was logged here, otherwise nothing, with the suggestion made from the last times (or the plan) as a
- * grey hint. Saving also ticks the exercise off.
+ * grey hint. Saving also ticks the exercise off. With sets already logged the window is for correcting them and shows
+ * nothing about other days.
  */
 export function SetsModal({
   token,
@@ -513,18 +512,20 @@ export function SetsModal({
   onSubmit: (sets: SetInput[], effort: Effort | null) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [rows, setRows] = useState<SetRow[]>(() => (current.length ? rowsOf(current) : emptyRows(plannedSets)));
+  const editing = current.length > 0;
+  const [rows, setRows] = useState<SetRow[]>(() => (editing ? rowsOf(current) : emptyRows(plannedSets)));
   const [effort, setEffort] = useState<Effort | null>(currentEffort);
   const [last, setLast] = useState<LastSets | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
-  const edited = useRef(current.length > 0);
+  const edited = useRef(editing);
   // What to aim for, only when nothing is logged yet. Rows past it aim for the same as its last set.
-  const suggestion = current.length === 0 ? last?.suggestion : undefined;
+  const suggestion = last?.suggestion;
   const targetOf = (index: number) => suggestion?.sets[index] ?? suggestion?.sets.at(-1);
   const repsRange = plannedReps === plannedRepsMax ? String(plannedReps) : `${plannedReps}–${plannedRepsMax}`;
 
   useEffect(() => {
+    if (editing) return;
     let cancelled = false;
     getLastSets(token, exerciseId, date, { sets: plannedSets, repsMin: plannedReps, repsMax: plannedRepsMax })
       .then((loaded) => {
@@ -538,7 +539,7 @@ export function SetsModal({
     return () => {
       cancelled = true;
     };
-  }, [token, exerciseId, date, plannedSets, plannedReps, plannedRepsMax]);
+  }, [editing, token, exerciseId, date, plannedSets, plannedReps, plannedRepsMax]);
 
   function change(next: SetRow[]) {
     edited.current = true;
@@ -581,7 +582,7 @@ export function SetsModal({
       parsed.push({ reps, weightKg: weight });
     }
     if (parsed.length === 0) {
-      setProblem("Zapiš aspoň jednu sérii.");
+      setProblem(editing ? "Nic není vyplněné. Ke smazání slouží „Smazat série“." : "Zapiš aspoň jednu sérii.");
       return;
     }
     void submit(parsed);
@@ -589,16 +590,19 @@ export function SetsModal({
 
   return (
     <Dialog
-      eyebrow="ZAPSAT SÉRIE"
+      eyebrow={editing ? "UPRAVIT SÉRIE" : "ZAPSAT SÉRIE"}
       title={exerciseName}
-      description={`Plán: ${prescription}. Zapiš, co bylo opravdu odcvičeno. Zápis odškrtne i celý cvik.`}
+      description={editing
+        // A non-breaking space keeps the day and month of the date on one line.
+        ? `Plán: ${prescription}. Tohle máš zapsáno za ${shortDate(date).replace(" ", " ")} Přepiš, co nesedí.`
+        : `Plán: ${prescription}. Zapiš, co bylo opravdu odcvičeno. Zápis odškrtne i celý cvik.`}
       error={problem || error}
       onCancel={onCancel}
       onSubmit={save}
       actions={<>
+        {editing && <Button className="outline-small danger sets-delete" disabled={saving} onClick={() => void submit([])}>Smazat série</Button>}
         <Button className="outline-small" onClick={onCancel}>Zrušit</Button>
-        {current.length > 0 && <Button className="outline-small danger" disabled={saving} onClick={() => void submit([])}>Smazat zápis</Button>}
-        <Button className="accent-button" type="submit" disabled={saving}>{saving ? "Ukládám…" : "Uložit série"}</Button>
+        <Button className="accent-button" type="submit" disabled={saving}>{saving ? "Ukládám…" : editing ? "Uložit změny" : "Uložit série"}</Button>
       </>}
     >
       {suggestion && (
@@ -633,11 +637,7 @@ export function SetsModal({
         {rows.length > 1 && <button className="row-action danger" onClick={() => change(rows.slice(0, -1))} type="button">Odebrat poslední</button>}
       </div>
       <p className="sets-hint"><strong>Jak těžké to bylo?</strong> Nemusíš odpovídat. Podle toho se nastaví cíl na příště.</p>
-      <div aria-label="Jak těžké to bylo?" className="segmented effort-segmented" role="group">
-        {effortOptions.map(([value, label]) => (
-          <button aria-pressed={effort === value} className={effort === value ? "selected" : ""} key={value} onClick={() => setEffort(effort === value ? null : value)} type="button">{label}</button>
-        ))}
-      </div>
+      <EffortButtons effort={effort} onChange={setEffort} />
     </Dialog>
   );
 }

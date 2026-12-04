@@ -5,6 +5,7 @@ import cz.fitplanner.training.dto.TrainingDtos.LastSets;
 import cz.fitplanner.training.dto.TrainingDtos.LogSetsRequest;
 import cz.fitplanner.training.dto.TrainingDtos.MarkDoneRequest;
 import cz.fitplanner.training.dto.TrainingDtos.ProgressResponse;
+import cz.fitplanner.training.dto.TrainingDtos.RateRequest;
 import cz.fitplanner.training.service.TrainingProgressService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -48,6 +49,14 @@ public class TrainingProgressController {
                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                     @Valid @RequestBody LogSetsRequest request) {
         return progressService.logSets(CurrentUser.id(authentication), date, itemId, request.sets(), request.effort());
+    }
+
+    /** How hard the timed plan exercise was on the given date, null to take it back; it also ticks it. */
+    @PutMapping("/{itemId}/effort")
+    public ProgressResponse rate(Authentication authentication, @PathVariable long itemId,
+                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                 @RequestBody RateRequest request) {
+        return progressService.rate(CurrentUser.id(authentication), date, itemId, request.effort());
     }
 
     /**

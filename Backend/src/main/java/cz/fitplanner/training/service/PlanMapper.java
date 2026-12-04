@@ -59,10 +59,10 @@ class PlanMapper {
     /**
      * A session as the user sees it: exercises in order with their catalog names, what is ticked off, the sets that were
      * logged, the personal bests (per wger exercise id) those sets set and what to try the next time (per plan exercise
-     * id).
+     * id): next for exercises with sets, nextSeconds for timed ones.
      */
     WorkoutRecord toRecord(WorkoutSession session, Map<Integer, List<PersonalBest>> bests,
-                           Map<Long, LoadSuggestion> next) {
+                           Map<Long, LoadSuggestion> next, Map<Long, Integer> nextSeconds) {
         List<SessionExercise> ordered = session.getExercises().stream()
                 .sorted(Comparator.comparingInt(SessionExercise::getSortOrder))
                 .toList();
@@ -78,7 +78,8 @@ class PlanMapper {
                                 .map(PlanMapper::toLoggedSet).toList(),
                         bests.getOrDefault(e.getExerciseId(), List.of()),
                         e.getEffort(),
-                        next.get(e.getPlanExerciseId())))
+                        next.get(e.getPlanExerciseId()),
+                        nextSeconds.get(e.getPlanExerciseId())))
                 .toList();
         int minutes = ordered.isEmpty() ? 0 : PlanGenerator.minutes(ordered.stream()
                 .map(e -> new PlanGenerator.Item(e.getExerciseId(), e.getRole(), e.getSets(), e.getRepsMin(),

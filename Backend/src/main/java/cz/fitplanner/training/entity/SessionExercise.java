@@ -63,10 +63,13 @@ public class SessionExercise {
 
     private Integer durationSeconds;
 
+    /** Timed exercises: the seconds the plan said then; durationSeconds is what was aimed for that day. */
+    private Integer plannedSeconds;
+
     /** Null while the exercise is not ticked off. */
     private Instant doneAt;
 
-    /** How hard the logged sets were, null when the user didn't say. */
+    /** How hard the logged sets or the timed exercise were, null when the user didn't say. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private Effort effort;
