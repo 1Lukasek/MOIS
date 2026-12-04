@@ -374,24 +374,31 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
 .stat-card small { color: #418764; font-size: 9px; margin-top: 7px; }
 .charts-grid, .bottom-stats { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, .7fr); gap: 14px; margin-bottom: 14px; }
 .chart-card, .consistency-card { min-height: 310px; }
-.line-chart { height: 210px; position: relative; margin: 18px 4px 0 28px; border-bottom: 1px solid #e6e1e9; background: repeating-linear-gradient(to bottom, #eeeaf0 0 1px, transparent 1px 63px); }
-.line-chart svg { position: absolute; inset: 0; width: 100%; height: 190px; overflow: visible; }
-.chart-line { fill: none; stroke: #8c5cf6; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.chart-area { fill: url(#area); stroke: none; }
-.chart-y { position: absolute; left: -28px; color: #aaa5ae; font-size: 8px; }.chart-y.top { top: -3px; }.chart-y.middle { top: 61px; }.chart-y.bottom { top: 124px; }
-.chart-labels { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; justify-content: space-between; color: #aaa5ae; font-size: 8px; }
+.chart { margin: 18px 0 0; }
+.plot { position: relative; height: 180px; margin-left: 30px; touch-action: pan-y; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.plot-grid { position: absolute; left: 0; right: 0; border-top: 1px solid #eeeaf0; }
+.plot-grid span { position: absolute; right: calc(100% + 6px); top: -7px; color: #8c8791; font-size: 10px; font-variant-numeric: tabular-nums; }
+.plot-line { fill: none; stroke: #8c5cf6; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.plot-area { fill: #8c5cf6; fill-opacity: .1; }
+.plot-dot { position: absolute; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: #8c5cf6; box-shadow: 0 0 0 2px white; transform: translate(-50%, -50%); }
+.plot-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: #c9c3ce; pointer-events: none; }
+.plot-tip { position: absolute; z-index: 2; display: grid; padding: 6px 9px; border: 1px solid #e6e1e9; border-radius: 8px; background: white; box-shadow: 0 4px 18px #27202d1a; text-align: left; white-space: nowrap; pointer-events: none; }
+.plot-tip strong { font-size: 12px; }.plot-tip span { color: #8c8791; font-size: 10px; }
+.plot-columns { position: absolute; inset: 0; display: flex; gap: 2px; }
+.plot-column { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; display: flex; align-items: flex-end; justify-content: center; }
+.plot-column i { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: #8c5cf6; }
+.plot-column:hover i, .plot-column:focus-visible i { background: #7a45ec; }
+.plot-axis { display: flex; justify-content: space-between; margin: 7px 0 0 30px; color: #8c8791; font-size: 10px; }
+.plot-empty { margin: 40px 0; color: #8c8791; font-size: 12px; text-align: center; }
+.weight-form { display: flex; gap: 8px; }
+.weight-form input { width: 90px; min-height: 40px; padding: 0 10px; border: 1px solid #e0dce3; border-radius: 9px; font-size: 13px; }
+.exercise-select { display: block; max-width: 100%; min-height: 40px; margin-top: 4px; padding: 0 10px; border: 1px solid #e0dce3; border-radius: 9px; background: white; font-size: 13px; font-weight: 700; }
+.record-bests { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .consistency-card { text-align: center; }
 .consistency-card h2 { font-size: 16px; }
-.donut { width: 146px; height: 146px; border-radius: 50%; margin: 22px auto 16px; display: grid; place-items: center; background: conic-gradient(#8c5cf6 0 87%, #ece8ef 87% 100%); position: relative; }
-.donut::after { content: ""; position: absolute; width: 110px; height: 110px; border-radius: 50%; background: white; }
-.donut span { z-index: 1; display: grid; }.donut strong { font: 800 23px "Manrope"; }.donut small { color: #96919a; font-size: 9px; }
-.legend { display: flex; justify-content: center; gap: 18px; color: #85808a; font-size: 8px; }
-.legend span { display: flex; align-items: center; gap: 5px; }.legend i { width: 6px; height: 6px; border-radius: 50%; background: #dad5dd; }.legend i.purple { background: #8c5cf6; }
 .bottom-stats { grid-template-columns: 1.2fr .8fr; }
 .strength-card .panel-heading > strong { color: #3f8a65; font-size: 12px; }
-.bar-chart { height: 135px; display: flex; align-items: end; gap: 12px; margin-top: 20px; padding-top: 8px; border-bottom: 1px solid #e8e4e9; }
-.bar-chart > div { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 5px; color: #9f9aa3; font-size: 8px; }
-.bar-chart i { width: 68%; height: 58%; border-radius: 5px 5px 0 0; background: #d9ccf6; }.bar-chart .bar-1 { height: 65%; }.bar-chart .bar-2 { height: 64%; }.bar-chart .bar-3 { height: 76%; }.bar-chart .bar-4 { height: 72%; }.bar-chart .bar-5 { height: 84%; }.bar-chart .bar-6 { height: 92%; background: #8c5cf6; }
 .records-card h2 { font-size: 16px; margin-bottom: 12px; }
 .record { min-height: 60px; display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; border-top: 1px solid #eeeaf0; }
 .record .metric-icon { width: 34px; height: 34px; }.record > div { display: grid; }.record > div strong { font-size: 10px; }.record > div small { color: #9c97a0; font-size: 8px; margin-top: 3px; }.record > strong { font: 700 12px "Manrope"; }
@@ -508,7 +515,7 @@ kbd { background: #f3f1f4; border: 1px solid #e6e2e8; border-radius: 5px; font-s
   .meal-sidebar { grid-template-columns: 1fr; }.meal-detail-row { grid-template-columns: 36px 1fr 18px; }.meal-macros { display: none; }
   .meal-detail-hero { grid-template-columns: 48px 1fr; }.meal-detail-hero > strong { grid-column: 2; }.ingredient-section > div { grid-template-columns: 1fr; }
   .charts-grid, .bottom-stats { grid-template-columns: 1fr; }
-  .chart-card { min-height: 280px; }.line-chart { height: 185px; }
+  .chart-card { min-height: 280px; }.plot { height: 160px; }
   .ai-conversation { min-height: 530px; }
   .settings-layout { grid-template-columns: 1fr; gap: 12px; }
   .settings-nav { position: static; display: flex; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }

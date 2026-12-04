@@ -10,9 +10,17 @@ import cz.fitplanner.profile.dto.ProfileDtos.Diet;
 import cz.fitplanner.profile.dto.ProfileDtos.Goals;
 import cz.fitplanner.profile.dto.ProfileDtos.Personal;
 import cz.fitplanner.profile.dto.ProfileDtos.ProfileResponse;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightHistory;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightInput;
+import cz.fitplanner.profile.dto.ProfileDtos.WeightPoint;
 import cz.fitplanner.profile.entity.UserProfile;
+import cz.fitplanner.profile.entity.WeightEntry;
 import cz.fitplanner.profile.repository.UserProfileRepository;
+import cz.fitplanner.profile.repository.WeightEntryRepository;
+import java.math.BigDecimal;
 import java.text.Collator;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +42,7 @@ public class ProfileService {
     private final UserProfileRepository profiles;
     private final EquipmentRepository equipmentRepository;
     private final AccountService accounts;
+    private final WeightEntryRepository weights;
 
     /** Creates an empty profile on first access. */
     @Transactional
@@ -49,8 +58,43 @@ public class ProfileService {
         p.setBirthDate(in.birthDate());
         p.setGender(in.gender());
         p.setHeightCm(in.heightCm());
+        // Saving the other fields is not a new weighing, only a changed weight is.
+        if (in.weightKg() != null && (p.getWeightKg() == null || p.getWeightKg().compareTo(in.weightKg()) != 0)) {
+            record(userId, LocalDate.now(), in.weightKg());
+        }
         p.setWeightKg(in.weightKg());
         return toResponse(account, p);
+    }
+
+    @Transactional
+    public WeightHistory weightHistory(long userId) {
+        return history(userId, profile(userId));
+    }
+
+    /** Records the weight of the user's today and makes it the current one. */
+    @Transactional
+    public WeightHistory logWeight(long userId, WeightInput in) {
+        // One day of slack: the user's date can differ from the server's around midnight.
+        if (Math.abs(ChronoUnit.DAYS.between(LocalDate.now(), in.date())) > 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Váhu lze zapsat jen k dnešnímu dni.");
+        }
+        UserProfile p = profile(userId);
+        p.setWeightKg(in.weightKg());
+        record(userId, in.date(), in.weightKg());
+        return history(userId, p);
+    }
+
+    private void record(long userId, LocalDate date, BigDecimal weightKg) {
+        WeightEntry entry = weights.findByUserIdAndMeasuredOn(userId, date)
+                .orElseGet(() -> new WeightEntry(userId, date));
+        entry.setWeightKg(weightKg);
+        weights.save(entry);
+    }
+
+    private WeightHistory history(long userId, UserProfile p) {
+        return new WeightHistory(p.getWeightKg(), weights.findAllByUserIdOrderByMeasuredOn(userId).stream()
+                .map(e -> new WeightPoint(e.getMeasuredOn(), e.getWeightKg()))
+                .toList());
     }
 
     @Transactional

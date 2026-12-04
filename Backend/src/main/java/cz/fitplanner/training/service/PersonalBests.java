@@ -28,14 +28,17 @@ class PersonalBests {
 
     private final SessionSetRepository sets;
 
-    /** Per wger exercise id, the bests this record sets; exercises without any are left out. */
-    Map<Integer, List<PersonalBest>> of(WorkoutSession record) {
-        Map<Integer, double[]> today = new LinkedHashMap<>();
+    /**
+     * Per wger exercise id with logged sets, what the record's sets reached: heaviest weight, best estimated one-rep
+     * max and most reps with body weight only, 0 where there was no such set.
+     */
+    static Map<Integer, double[]> reached(WorkoutSession record) {
+        Map<Integer, double[]> reached = new LinkedHashMap<>();
         for (SessionExercise exercise : record.getExercises()) {
             if (exercise.getLoggedSets().isEmpty()) {
                 continue;
             }
-            double[] best = today.computeIfAbsent(exercise.getExerciseId(), id -> new double[3]);
+            double[] best = reached.computeIfAbsent(exercise.getExerciseId(), id -> new double[3]);
             for (SessionSet set : exercise.getLoggedSets()) {
                 double weight = set.getWeightKg() == null ? 0 : set.getWeightKg().doubleValue();
                 if (weight > 0) {
@@ -46,6 +49,12 @@ class PersonalBests {
                 }
             }
         }
+        return reached;
+    }
+
+    /** Per wger exercise id, the bests this record sets; exercises without any are left out. */
+    Map<Integer, List<PersonalBest>> of(WorkoutSession record) {
+        Map<Integer, double[]> today = reached(record);
         if (today.isEmpty()) {
             return Map.of();
         }
@@ -71,7 +80,8 @@ class PersonalBests {
         return bests;
     }
 
-    private static void beat(List<PersonalBest> found, BestType type, double value, Object previous) {
+    /** Adds a best when value beats previous; previous is null when there was nothing to beat. */
+    static void beat(List<PersonalBest> found, BestType type, double value, Object previous) {
         if (value > 0 && previous instanceof Number before && value > before.doubleValue() + EPSILON) {
             found.add(new PersonalBest(type, round(value), round(before.doubleValue())));
         }
