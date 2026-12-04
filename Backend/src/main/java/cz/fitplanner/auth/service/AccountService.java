@@ -22,6 +22,14 @@ public class AccountService {
         return toAccount(find(userId));
     }
 
+    /** Whether a token with that version still counts: not after a deletion or a later password change. */
+    @Transactional(readOnly = true)
+    public boolean acceptsToken(long userId, int tokenVersion) {
+        return users.findById(userId)
+                .filter(user -> user.getDeletedAt() == null && user.getTokenVersion() == tokenVersion)
+                .isPresent();
+    }
+
     @Transactional
     public Account updateIdentity(long userId, String firstName, String lastName, String email) {
         User user = find(userId);

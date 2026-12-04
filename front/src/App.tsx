@@ -32,6 +32,7 @@ import { ConfirmModal, ExerciseModal, NewPlanModal, SavePlanModal, SetsModal, Wo
 import DietSettings from "./DietSettings";
 import MealPlanPanel from "./MealPlanPanel";
 import PersonalSettings from "./PersonalSettings";
+import AccountSettings from "./AccountSettings";
 import { useDayProgress, useTrainingPlan } from "./plans";
 import { useHistory } from "./history";
 import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
@@ -354,7 +355,12 @@ const darkThemeClasses = [
   "bg-[#141218]! text-slate-100 [&_*]:border-[#433c4e]!",
   "[&_:is(.panel,.metric-card,.stat-card,.week-strip,.workout-day-card,.workout-modal,.assistant-drawer,.meal-plan-generator-panel)]:bg-[#211d28]!",
   "[&_:is(.plan-overview,.workout-detail-hero)]:bg-none!",
-  "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.settings-actions,.quiet-hours)]:bg-[#2b2534]!",
+  "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.quiet-hours)]:bg-[#2b2534]!",
+  // The save bar takes the panel's colour: it needs a background only to stay readable while it sticks on phones.
+  "[&_.settings-actions]:bg-[#211d28]!",
+  // Unchosen chips and switched-off toggles; the chosen ones are styled by the rules for :checked.
+  "[&_.chip-options_span]:bg-[#2b2534]! [&_.chip-options_span]:text-slate-300!",
+  "[&_.toggle-row_input:not(:checked)+i]:bg-[#433c4e]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
   "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
   "[&_.calorie-ring]:after:bg-[#211d28]!",
@@ -1037,7 +1043,8 @@ function App() {
   if (!authSession) return <AuthScreen onAuthenticated={acceptSession} />;
 
   return (
-    <div className={`app-shell overflow-x-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-violet-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-violet-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-violet-500 ${theme === "dark" ? darkThemeClasses : ""}`}>
+    // Clip, not hidden: hidden makes the shell a scroll container, and sticky elements inside it never stick.
+    <div className={`app-shell overflow-x-clip [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-violet-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-violet-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-violet-500 ${theme === "dark" ? darkThemeClasses : ""}`}>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark"><Icon name="activity" size={22} /></span>
@@ -1627,6 +1634,7 @@ function App() {
               <nav className="settings-nav" aria-label="Navigace nastavení">
                 {[
                   ["profile", "user", "Osobní údaje"],
+                  ["account", "lock", "Účet a heslo"],
                   ["goals", "activity", "Cíle a plán"],
                   ["nutrition", "food", "Stravování"],
                   ["notifications", "calendar", "Oznámení"],
@@ -1651,6 +1659,8 @@ function App() {
                   <p className="mt-3 text-sm text-slate-600" role="status">{themeMessage || "Volba vzhledu se ukládá automaticky v tomto prohlížeči."}</p>
                 </article>
                 {settingsTab === "profile" && authSession && <PersonalSettings token={authSession.token} onUnauthorized={signOut} />}
+
+                {settingsTab === "account" && authSession && <AccountSettings token={authSession.token} onSessionChanged={acceptSession} onSignedOut={signOut} />}
 
                 {settingsTab === "goals" && authSession && <GoalsSettings token={authSession.token} onUnauthorized={signOut} />}
 

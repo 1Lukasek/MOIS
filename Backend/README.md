@@ -41,6 +41,11 @@ Náhodný secret:
 
 Při prvním spuštění se stáhne katalog cviků (Wger, anglicky) a uloží se česky: názvy cviků z `exercise-names-cs.csv` (česko-anglicky, jak je říkají české weby), svaly, vybavení a kategorie z `CzechNames`. Popisy cviků jsou česky z `exercise-descriptions-cs.csv` (prostý text, cviky bez překladu zůstávají anglicky). Katalog se stáhne znovu, pokud je prázdný nebo se změnily názvy, popisy či popisky (otisk `catalog_version`). Potraviny se hledají přes Open Food Facts a detail se uloží do místní databáze při prvním použití. LibreTranslate v Compose překládá názvy potravin do češtiny; modely se po prvním stažení uchovají v Docker volume.
 
+### Účet
+- `PUT /api/account/password` s `{"currentPassword", "newPassword"}` změní heslo (8 až 64 znaků) a vrátí nový token. Všechny dřívější tokeny přestanou platit (claim `ver` proti sloupci `users.token_version`), takže ostatní zařízení se musí přihlásit znovu. Špatné současné heslo je 400, ne 401, aby uživatele neodhlásilo.
+- `DELETE /api/account` s `{"password"}` účet zruší: e-mail se přepíše na `deleted-<id>`, jméno na „Smazaný účet", heslo se smaže, vyplní se `deleted_at` a tokeny přestanou platit. E-mail se dá zaregistrovat znovu. Profil, tréninky, jídla a váhy v databázi zůstávají pod id účtu, nic se nemaže.
+- Po 5 špatných heslech za sebou se e-mail na 15 minut odmítá (429), platí pro přihlášení i pro potvrzení heslem při obou operacích výše. Počítá se po e-mailu a jen v paměti (restart počítadlo vynuluje); kdokoli tak může cizí e-mail na 15 minut zablokovat.
+
 ### Jídelníček a potraviny
 - `GET /api/foods?q=...` hledá přes Open Food Facts Search API s preferencí češtiny a angličtiny; názvy bez české lokalizace překládá lokální LibreTranslate. Kvůli limitu Open Food Facts se hledání odesílá až po potvrzení dotazu.
 - `GET /api/foods/{code}` načte nutriční detail z produktového API Open Food Facts, použije český název, pokud existuje, jinak ho přeloží lokální LibreTranslate a uloží do databáze. Nutriční hodnoty potraviny jsou na 100 g.

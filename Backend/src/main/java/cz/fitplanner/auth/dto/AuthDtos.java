@@ -34,6 +34,17 @@ public final class AuthDtos {
     public record TokenResponse(String token, Instant expiresAt) {
     }
 
+    public record PasswordChange(
+            @NotBlank(message = "Zadejte současné heslo.") String currentPassword,
+            @NotBlank(message = "Zadejte nové heslo.")
+            @Size(min = 8, max = 64, message = "Heslo musí mít 8 až 64 znaků.")
+            String newPassword) {
+    }
+
+    /** The password confirms that the account is meant to go. */
+    public record AccountDeletion(@NotBlank(message = "Zadejte heslo.") String password) {
+    }
+
     /** Account data shared with other modules. */
     public record Account(long id, String email, String firstName, String lastName) {
     }

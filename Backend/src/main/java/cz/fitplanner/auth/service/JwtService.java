@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    /** The user's token version when the token was issued, see User.tokenVersion. */
+    public static final String VERSION_CLAIM = "ver";
+
     private final JwtEncoder encoder;
     private final Duration expiration;
 
@@ -23,12 +26,13 @@ public class JwtService {
         this.expiration = expiration;
     }
 
-    public TokenResponse issue(long userId) {
+    public TokenResponse issue(long userId, int tokenVersion) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(expiration);
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("fitplanner")
                 .subject(String.valueOf(userId))
+                .claim(VERSION_CLAIM, tokenVersion)
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .build();

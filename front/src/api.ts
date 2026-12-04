@@ -371,6 +371,15 @@ export function register(
   });
 }
 
+/** Signs out the other devices; the returned session keeps this one signed in. */
+export function changePassword(token: string, currentPassword: string, newPassword: string): Promise<AuthSession> {
+  return request("/api/account/password", token, json("PUT", { currentPassword, newPassword }));
+}
+
+export function deleteAccount(token: string, password: string): Promise<void> {
+  return request("/api/account", token, json("DELETE", { password }));
+}
+
 export async function searchFoods(
   token: string,
   query: string,
