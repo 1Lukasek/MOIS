@@ -10,7 +10,7 @@ FitPlanner je webová aplikace určená pro plánování a evidenci sportovních
 
 Požadavky: Docker s Docker Compose.
 
-Před prvním spuštěním vytvořte v kořenové složce soubor `.env` s proměnnými `MYSQL_ROOT_PASSWORD` a `JWT_SECRET`. JWT secret musí mít alespoň 32 bajtů; lze ho vygenerovat například příkazem `openssl rand -base64 48`. Soubor `.env` je ignorovaný Gitem a nesdílejte ho.
+Před prvním spuštěním vytvořte v kořenové složce soubor `.env` s proměnnými `MYSQL_ROOT_PASSWORD` a `JWT_SECRET`. JWT secret musí mít alespoň 32 bajtů; lze ho vygenerovat například příkazem `openssl rand -base64 48`. Pro AI asistenta doplňte `GEMINI_API_KEY` (bez něj API `/api/ai/chat` vrátí chybu). Soubor `.env` je ignorovaný Gitem a nesdílejte ho. Změníte-li `MYSQL_ROOT_PASSWORD` u již existující databáze ve volume, backend se nepřipojí: buď heslo nechte, nebo smažte data příkazem `docker compose down -v` a spusťte stack znovu.
 
 Z kořenové složky projektu spusťte celý stack:
 
@@ -76,7 +76,7 @@ Co modul pokrývá:
 | Jídelníček | Denní cíl kcal a makroživin, návrh jídel podle předvoleb, ruční zápis porcí z katalogu potravin |
 | Statistiky | Tréninky, silový progres, rekordy a vývoj hmotnosti |
 
-Obrazovka AI asistenta je v navigaci jako prototyp. Odpověď je pevný text ve frontendu a plány ani jídelníček nemění.
+AI asistent volá backend (`/api/ai/chat`) a model Gemini, pokud je v `.env` nastavený `GEMINI_API_KEY`.
 
 ### Návrh use casů a jejich design
 
@@ -239,6 +239,7 @@ Tajné hodnoty jsou v kořenovém `.env`, který se necommituje:
 | `MYSQL_ROOT_PASSWORD` | MySQL a datasource backendu | povinná |
 | `JWT_SECRET` | podpis JWT (HS256) | alespoň 32 bajtů |
 | `FOOD_TRANSLATION_BASE_URL` | backend → překladač | v Compose `http://translator:5000` |
+| `GEMINI_API_KEY` | AI asistent na backendu | volitelná; bez klíče AI nefunguje |
 
 Katalog cviků se při prvním startu stáhne z Wgeru a uloží česky. Potraviny se z Open Food Facts berou až při vyhledání a detail se cacheuje při prvním otevření. Vyhledávání se odesílá až po potvrzení dotazu, aby se nepřekročil limit Open Food Facts.
 
@@ -254,7 +255,7 @@ Spuštěná aplikace pokrývá use casy UC1 až UC7. Obrazovky a to, co v nich j
 | Jídelníček | Denní cíl, generátor z předvoleb, vyhledání potraviny, přidání a smazání porce |
 | Statistiky | Tréninky, silový progres, rekordy, zápis a křivka hmotnosti |
 | Nastavení | Osobní údaje, cíle a vybavení, dieta, změna hesla, zrušení účtu |
-| AI asistent | Prototyp rozhraní s pevnou odpovědí, bez napojení na model a bez zápisu do plánu |
+| AI asistent | Chat přes Gemini; úpravy plánu podle odpovědi API (vyžaduje `GEMINI_API_KEY`) |
 
 Generování tréninku i jídelníčku běží na backendu z připravených šablon (CSV), ne přes jazykový model. Nutriční hodnoty porce se počítají z údajů na 100 g. Návrh další zátěže se počítá při čtení z dřívějších sérií a neukládá se zvlášť.
 
