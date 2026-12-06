@@ -13,6 +13,7 @@ import {
   saveGoals,
   searchExercises,
   searchFoods,
+  sendAiMessage,
   type AuthSession,
   type ExerciseDetail,
   type ExerciseFilters,
@@ -431,7 +432,9 @@ function App() {
   const week = useMemo(() => weekDays(weekStart), [weekStart]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aiText, setAiText] = useState("");
-  const [aiReply, setAiReply] = useState("");
+  const [aiMessages, setAiMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiHistory, setAiHistory] = useState<string[]>([]);
   const [workoutTab, setWorkoutTab] = useState<"plan" | "history" | "library">("plan");
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
   const [dialog, setDialog] = useState<PlanDialog | null>(null);
@@ -962,12 +965,39 @@ function App() {
       }
     }
   }
-  function sendAiCommand() {
-    if (!aiText.trim()) return;
-    setAiReply(
-      "Hotovo. Trénink jsem upravil podle tvého požadavku a zachoval celkový týdenní objem.",
-    );
+  async function sendAiCommand() {
+    const trimmed = aiText.trim();
+    if (!trimmed || !authSession || aiLoading) return;
+
     setAiText("");
+    setAiMessages((prev) => [...prev, { role: "user", text: trimmed }]);
+    setAiLoading(true);
+
+    try {
+      const res = await sendAiMessage(authSession.token, {
+        message: trimmed,
+        selectedDate: selectedDay,
+      });
+      setAiMessages((prev) => [...prev, { role: "assistant", text: res.reply }]);
+      if (res.actions.length > 0) {
+        setAiHistory((prev) => [...res.actions, ...prev].slice(0, 6));
+      }
+      if (res.planUpdated) {
+        void training.refresh();
+      }
+      if (res.mealsUpdated) {
+        getMeals(authSession.token, selectedDay).then(setMealEntries).catch(() => {});
+      }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        signOut();
+        return;
+      }
+      const msg = cause instanceof Error ? cause.message : "Asistent teď neodpovídá.";
+      setAiMessages((prev) => [...prev, { role: "assistant", text: msg }]);
+    } finally {
+      setAiLoading(false);
+    }
   }
 
   function openFoodSearch() {
@@ -1623,10 +1653,17 @@ function App() {
             <div className="ai-workspace">
               <div className="ai-conversation panel">
                 <div className="conversation-title"><span className="ai-symbol"><Icon name="sparkles" size={21} /></span><div><strong>FitPlanner AI</strong><small><i /> Připraven upravit tvůj plán</small></div><Button className="more-button">•••</Button></div>
-                <div className="conversation-body">
-                  <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Ahoj Jane, s čím ti dnes můžu pomoct? Můžu upravit tréninkový plán, jídelníček nebo analyzovat tvůj progres.</div></div>
-                  {aiReply && <div className="user-chat-row"><div className="chat-bubble">{aiReply}</div><span className="avatar">JN</span></div>}
-                </div>
+                  <div className="conversation-body">
+                    <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Ahoj, s čím ti dnes můžu pomoct? Můžu upravit tréninkový plán, jídelníček nebo poradit s progressem.</div></div>
+                    {aiMessages.map((msg, idx) =>
+                      msg.role === "user" ? (
+                        <div className="user-chat-row" key={idx}><div className="chat-bubble">{msg.text}</div><span className="avatar">TY</span></div>
+                      ) : (
+                        <div className="assistant-chat-row" key={idx}><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">{msg.text}</div></div>
+                      )
+                    )}
+                    {aiLoading && <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Přemýšlím a upravuji plán…</div></div>}
+                  </div>
                 <form className="ai-compose" onSubmit={(event) => { event.preventDefault(); sendAiCommand(); }}>
                   <input aria-label="Zpráva pro AI asistenta" value={aiText} onChange={(event) => setAiText(event.target.value)} placeholder="Napiš například: Tento týden můžu cvičit jen 3 dny…" />
                   <Button className="send-button" type="submit"><Icon name="arrow" size={18} /></Button>
@@ -1644,7 +1681,17 @@ function App() {
                     ].map((action) => <Button className="quick-action" key={action[1]} onClick={() => setAiText(action[3])}><span className="metric-icon purple"><Icon name={action[0] as IconName} /></span><span><strong>{action[1]}</strong><small>{action[2]}</small></span><Icon name="arrow" size={16} /></Button>)}
                   </div>
                 </article>
-                <article className="panel recent-changes"><span className="section-label">POSLEDNÍ ZMĚNY</span><h3>Historie asistenta</h3><div><i className="success-icon"><Icon name="check" size={13} /></i><span><strong>Přesunutý trénink</strong><small>Pondělí → úterý · před 2 dny</small></span></div><div><i className="success-icon"><Icon name="check" size={13} /></i><span><strong>Upravená snídaně</strong><small>−120 kcal · před 4 dny</small></span></div></article>
+                <article className="panel recent-changes">
+                  <span className="section-label">POSLEDNÍ ZMĚNY</span>
+                  <h3>Historie asistenta</h3>
+                  {aiHistory.length === 0 ? (
+                    <p className="text-sm text-slate-600">Zatím nebyly provedeny žádné úpravy.</p>
+                  ) : (
+                    aiHistory.map((item, idx) => (
+                      <div key={idx}><i className="success-icon"><Icon name="check" size={13} /></i><span><strong>{item}</strong><small>Právě teď</small></span></div>
+                    ))
+                  )}
+                </article>
               </aside>
             </div>
           </section>
@@ -1778,11 +1825,14 @@ function App() {
               <Button className="close-button" onClick={() => setAssistantOpen(false)}>×</Button>
             </div>
             <div className="assistant-body">
-              <div className="ai-message">Ahoj Jane, co dnes potřebuješ upravit? Můžu změnit trénink, jídelníček nebo analyzovat tvůj progres.</div>
-              {aiReply && <div className="ai-message reply">{aiReply}</div>}
+              <div className="ai-message">Ahoj, co dnes potřebuješ upravit? Můžu změnit trénink nebo jídelníček.</div>
+              {aiMessages.map((msg, idx) => (
+                <div className={`ai-message ${msg.role === "user" ? "reply" : ""}`} key={idx}>{msg.text}</div>
+              ))}
+              {aiLoading && <div className="ai-message">Zpracovávám požadavek…</div>}
               <div className="suggestions">
                 <Button onClick={() => setAiText("Přesuň pondělní trénink na pátek")}>Přesunout trénink</Button>
-                <Button onClick={() => setAiText("Nahraď kuřecí maso v dnešním obědě")}>Nahradit potravinu</Button>
+                <Button onClick={() => setAiText("Přidej k dnešnímu obědu 150 g lososa")}>Přidat jídlo</Button>
               </div>
             </div>
             <form className="assistant-input" onSubmit={(event) => { event.preventDefault(); sendAiCommand(); }}>

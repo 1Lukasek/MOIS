@@ -735,3 +735,22 @@ export function createMeal(
 export function deleteMeal(token: string, mealId: number): Promise<void> {
   return request(`/api/meals/${mealId}`, token, { method: "DELETE" });
 }
+
+export type AiChatRequest = {
+  message: string;
+  selectedDate: string;
+};
+
+export type AiChatResponse = {
+  reply: string;
+  planUpdated: boolean;
+  mealsUpdated: boolean;
+  actions: string[];
+};
+
+export function sendAiMessage(
+  token: string,
+  body: AiChatRequest,
+): Promise<AiChatResponse> {
+  return request("/api/ai/chat", token, json("POST", body));
+}
