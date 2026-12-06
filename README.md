@@ -260,7 +260,9 @@ Generování tréninku i jídelníčku běží na backendu z připravených šab
 
 ## Prezentace pro business zadavatele
 
-Prezentace běží z vlastního notebooku na lokálním stacku. Předem v kořeni vytvořit `.env` s `MYSQL_ROOT_PASSWORD` a `JWT_SECRET` a spustit:
+Slidy na hodinu jsou v souboru `prezentace.html`. Otevře se v prohlížeči, šipky posouvají slidy, klávesa F zapne celou obrazovku a klávesa N ukáže poznámky pro řečníka.
+
+Samotná ukázka aplikace běží z vlastního notebooku na lokálním stacku. Předem v kořeni vytvořit `.env` s `MYSQL_ROOT_PASSWORD` a `JWT_SECRET` a spustit:
 
 ```sh
 docker compose up --build
