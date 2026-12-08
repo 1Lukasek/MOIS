@@ -66,7 +66,7 @@ public FoodSearchResponse search(String q, Collection<String> excludeAllergens, 
                 ? List.of()
                 : response.hits().stream()
                         .filter(hit -> hit.code() != null && !hit.code().isBlank()
-                            && (hasText(hit.name()) || hasText(hit.nameEn())))
+                            && (hasText(hit.nameCs()) || hasText(hit.name()) || hasText(hit.nameEn())))
                         .map(hit -> new FoodSearchResult(
                                 hit.code(),
                             localizedName(hit),
@@ -98,15 +98,23 @@ public FoodSearchResponse search(String q, Collection<String> excludeAllergens, 
 
     @Transactional
     public String ensureCzechName(Food food) {
-        if (!food.isNameTranslated()) {
-            food.setName(translator.translateToCzech(List.of(food.getName())).get(0));
-            food.setNameTranslated(true);
-            foods.save(food);
+        if (!food.isNameTranslated() || isEnglishCharactersOnly(food.getName())) {
+            food.setNameTranslated(false);
+            try {
+                List<String> translated = translator.translateToCzech(List.of(food.getName()));
+                if (translated.size() == 1 && hasText(translated.get(0))) {
+                    food.setName(translated.get(0).trim());
+                    food.setNameTranslated(true);
+                    foods.save(food);
+                }
+            } catch (RuntimeException ex) {
+                food.setNameTranslated(false);
+            }
         }
         return food.getName();
     }
 
-    /** All English allergen names a food can have. */
+    /** All Czech allergen names a food can have. */
     public List<String> allergens() {
         return AllergenNames.names().stream().sorted(EN_COLLATOR).toList();
     }
@@ -127,10 +135,28 @@ public FoodSearchResponse search(String q, Collection<String> excludeAllergens, 
         return result;
     }
 
-    private static String localizedName(ProductSearchHit hit) {
+    private String localizedName(ProductSearchHit hit) {
         if (hasText(hit.nameCs())) return hit.nameCs().trim();
-        if (hasText(hit.name())) return hit.name().trim();
-        return hit.nameEn() == null ? "" : hit.nameEn().trim();
+        String candidate;
+        if (hasText(hit.nameEn())) {
+            candidate = hit.nameEn().trim();
+        } else if (hasText(hit.name())) {
+            candidate = hit.name().trim();
+        } else {
+            return "";
+        }
+        if (!isEnglishCharactersOnly(candidate)) {
+            return candidate;
+        }
+        try {
+            List<String> translated = translator.translateToCzech(List.of(candidate));
+            if (translated.size() == 1 && hasText(translated.get(0))) {
+                return translated.get(0).trim();
+            }
+        } catch (RuntimeException ignored) {
+            // Keep the original name if LibreTranslate is temporarily unavailable.
+        }
+        return candidate;
     }
 
     private static String localizedName(ProductDto product) {
@@ -177,6 +203,8 @@ public FoodSearchResponse search(String q, Collection<String> excludeAllergens, 
         }
         String czechName = localizedName(product);
         Food food = toFood(product, czechName);
+        food.setNameTranslated(hasText(product.nameCs())
+                || (!isEnglishCharactersOnly(czechName) && hasText(czechName)));
         return foods.save(food);
     }
 
@@ -203,7 +231,7 @@ public FoodSearchResponse search(String q, Collection<String> excludeAllergens, 
         Food food = new Food();
         food.setCode(product.code());
         food.setName(name);
-        food.setNameTranslated(true);
+        food.setNameTranslated(false);
         food.setBrand(product.brands());
         food.setQuantity(product.quantity());
         food.setKcal(nutrients.kcal());
@@ -217,7 +245,7 @@ public FoodSearchResponse search(String q, Collection<String> excludeAllergens, 
         food.setScans(product.scans() == null ? 0 : product.scans());
         if (product.allergens() != null) {
             product.allergens().stream()
-                    .map(AllergenNames::toEnglish)
+                    .map(AllergenNames::toCzech)
                     .flatMap(java.util.Optional::stream)
                     .forEach(food.getAllergens()::add);
         }

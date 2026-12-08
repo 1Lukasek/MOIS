@@ -1,5 +1,5 @@
-# Recipe metadata. Ingredient weights in meal-recipe-ingredients.csv represent one serving.
-# recipe_id;meal_type;name;description;preparation_minutes;tags
+# Údaje o receptech. Hmotnosti surovin v meal-recipe-ingredients.csv odpovídají jedné porci.
+# ID receptu;typ jídla;název;popis;doba přípravy v minutách;štítky
 oatmeal_banana;BREAKFAST;Ovesná kaše s banánem;Teplá kaše z vloček a mléka s čerstvým banánem.;10;QUICK+BUDGET
 yogurt_blueberry;BREAKFAST;Jogurtová miska s borůvkami;Řecký jogurt s borůvkami a chia semínky.;5;QUICK+HIGH_PROTEIN
 egg_spinach_toast;BREAKFAST;Vejce se špenátem a chlebem;Míchaná vejce se špenátem a celozrnným chlebem.;12;HIGH_PROTEIN+BUDGET
@@ -7,13 +7,13 @@ tofu_breakfast;BREAKFAST;Tofu se špenátem a rajčetem;Lehce opečené tofu se 
 tofu_spinach_breakfast;BREAKFAST;Tofu se špenátem;Tofu se špenátem a rajčetem bez pečiva.;12;VEGAN+HIGH_PROTEIN+LOW_CARB
 chickpea_quinoa_breakfast;BREAKFAST;Cizrna s quinoou a špenátem;Rostlinná snídaňová miska z cizrny, quinoy a zeleniny.;12;VEGAN+BUDGET
 skyr_apple_oats;BREAKFAST;Skyr s jablkem a vločkami;Skyr, jablko a ovesné vločky jako rychlá snídaně.;5;QUICK+HIGH_PROTEIN+BUDGET
-cottage_egg_spinach;BREAKFAST;Vejce s cottage a špenátem;Sytá snídaně s vejcem, cottage sýrem a listovým špenátem.;12;HIGH_PROTEIN+LOW_CARB
+cottage_egg_spinach;BREAKFAST;Vejce s cottage sýrem a špenátem;Sytá snídaně s vejcem, cottage sýrem a listovým špenátem.;12;HIGH_PROTEIN+LOW_CARB
 banana_skyr;SNACK;Banán se skyrem;Jednoduchá svačina s bílkovinami ze skyru.;3;QUICK+HIGH_PROTEIN+BUDGET
-cottage_apple;SNACK;Cottage s jablkem;Cottage cheese a čerstvé jablko.;3;QUICK+HIGH_PROTEIN
+cottage_apple;SNACK;Cottage s jablkem;Cottage sýr s čerstvým jablkem.;3;QUICK+HIGH_PROTEIN
 hummus_bread;SNACK;Hummus s celozrnným chlebem;Hummus podávaný s celozrnným chlebem.;3;QUICK+VEGAN+BUDGET
 almond_blueberry;SNACK;Mandle s borůvkami;Ovoce doplněné malou porcí mandlí.;2;VEGAN
 chickpea_tomato;SNACK;Cizrnový salát s rajčetem;Cizrna s rajčetem a olivovým olejem.;8;VEGAN+BUDGET
-cottage_almonds;SNACK;Cottage s mandlemi;Cottage cheese s malou porcí mandlí.;3;HIGH_PROTEIN+LOW_CARB
+cottage_almonds;SNACK;Cottage s mandlemi;Cottage sýr s malou porcí mandlí.;3;HIGH_PROTEIN+LOW_CARB
 chicken_rice_broccoli;LUNCH;Kuře s rýží a brokolicí;Kuřecí prso s rýží a dušenou brokolicí.;25;HIGH_PROTEIN+BUDGET
 salmon_potato_spinach;LUNCH;Losos s bramborami a špenátem;Pečený losos s vařenými bramborami a špenátem.;30;HIGH_PROTEIN
 lentil_tomato_rice;LUNCH;Čočka na rajčatech s rýží;Sytý rostlinný oběd z čočky, rajčat a rýže.;25;VEGAN+BUDGET

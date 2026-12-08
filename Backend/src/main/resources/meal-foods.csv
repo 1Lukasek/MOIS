@@ -1,5 +1,5 @@
-# Curated ingredient catalog. Nutrition is approximate per 100 g; allergens and diet tags are lowercase / uppercase tokens.
-# food_id;name;category;kcal;protein_g;carbs_g;fat_g;fiber_g;allergens;diet_tags;protein_sources
+# Výběr surovin. Výživové údaje jsou přibližné a platí pro 100 g; alergeny a dietní štítky jsou značky.
+# ID suroviny;název;kategorie;kcal;bílkoviny_g;sacharidy_g;tuky_g;vláknina_g;alergeny;dietní_štítky;zdroje_bílkovin
 oats;Ovesné vločky;obiloviny;389;16.9;66.3;6.9;10.6;lepek;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;
 milk;Polotučné mléko;mléčné výrobky;46;3.4;4.8;1.5;0;mléko;OMNIVORE+VEGETARIAN+BUDGET;DAIRY
 greek_yogurt;Řecký jogurt 2 %;mléčné výrobky;73;10;3.8;2;0;mléko;OMNIVORE+VEGETARIAN+HIGH_PROTEIN;DAIRY
@@ -9,7 +9,7 @@ blueberries;Borůvky;ovoce;57;0.7;14.5;0.3;2.4;;OMNIVORE+VEGETARIAN+VEGAN;
 chia;Chia semínka;semínka;486;16.5;42.1;30.7;34.4;;OMNIVORE+VEGETARIAN+VEGAN;
 egg;Vejce;vejce;143;12.6;0.7;9.5;0;vejce;OMNIVORE+VEGETARIAN+BUDGET+HIGH_PROTEIN;EGG
 wholegrain_bread;Celozrnný chléb;pečivo;247;13;41;4.2;7.5;lepek;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;
-cottage;Cottage cheese;mléčné výrobky;98;11.1;3.4;4.3;0;mléko;OMNIVORE+VEGETARIAN+HIGH_PROTEIN;DAIRY
+cottage;Cottage sýr;mléčné výrobky;98;11.1;3.4;4.3;0;mléko;OMNIVORE+VEGETARIAN+HIGH_PROTEIN;DAIRY
 chicken;Kuřecí prso;maso;120;22.5;0;2.6;0;;OMNIVORE+HIGH_PROTEIN+BUDGET;CHICKEN
 beef;Libové hovězí maso;maso;176;26;0;7.5;0;;OMNIVORE+HIGH_PROTEIN;BEEF
 rice;Rýže vařená;obiloviny;130;2.7;28;0.3;0.4;;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;
@@ -18,7 +18,7 @@ spinach;Špenát;zelenina;23;2.9;3.6;0.4;2.2;;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;
 salmon;Losos;ryby;208;20.4;0;13.4;0;ryby;OMNIVORE+HIGH_PROTEIN;FISH
 potato;Brambory vařené;zelenina;77;2;17.5;0.1;2.2;;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;
 broccoli;Brokolice;zelenina;34;2.8;6.6;0.4;2.6;;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;
-tofu;Tofu natural;rostlinné bílkoviny;144;17.3;2.8;8.7;2.3;sója;OMNIVORE+VEGETARIAN+VEGAN+HIGH_PROTEIN;LEGUMES
+tofu;Tofu přírodní;rostlinné bílkoviny;144;17.3;2.8;8.7;2.3;sója;OMNIVORE+VEGETARIAN+VEGAN+HIGH_PROTEIN;LEGUMES
 lentils;Čočka vařená;luštěniny;116;9;20.1;0.4;7.9;;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;LEGUMES
 beans;Fazole vařené;luštěniny;127;8.7;22.8;0.5;6.4;;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;LEGUMES
 wholegrain_pasta;Celozrnné těstoviny vařené;obiloviny;149;5.5;30;1.7;3.9;lepek;OMNIVORE+VEGETARIAN+VEGAN+BUDGET;

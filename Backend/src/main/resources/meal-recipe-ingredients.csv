@@ -1,5 +1,5 @@
-# Grams of each ingredient for one serving; recipes may contain multiple rows.
-# recipe_id;order;food_id;grams
+# Gramáž jednotlivých surovin na jednu porci; recept může mít více řádků.
+# ID receptu;pořadí;ID suroviny;gramy
 oatmeal_banana;1;oats;60
 oatmeal_banana;2;milk;200
 oatmeal_banana;3;banana;80

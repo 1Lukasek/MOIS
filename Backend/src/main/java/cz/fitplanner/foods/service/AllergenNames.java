@@ -4,45 +4,45 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Open Food Facts allergen ids (14 EU allergens) to English display names. */
+/** Open Food Facts allergen ids (14 EU allergens) to Czech display names. */
 public final class AllergenNames {
 
-    private static final Map<String, String> EN = Map.ofEntries(
-            Map.entry("gluten", "gluten"),
-            Map.entry("crustaceans", "crustaceans"),
-            Map.entry("eggs", "eggs"),
-            Map.entry("fish", "fish"),
-            Map.entry("peanuts", "peanuts"),
-            Map.entry("soybeans", "soybeans"),
-            Map.entry("milk", "milk"),
-            Map.entry("nuts", "nuts"),
-            Map.entry("celery", "celery"),
-            Map.entry("mustard", "mustard"),
-            Map.entry("sesame-seeds", "sesame seeds"),
-            Map.entry("sulphur-dioxide-and-sulphites", "sulphur dioxide and sulphites"),
-            Map.entry("lupin", "lupin"),
-            Map.entry("molluscs", "molluscs"));
+    private static final Map<String, String> CS = Map.ofEntries(
+            Map.entry("gluten", "lepek"),
+            Map.entry("crustaceans", "korýši"),
+            Map.entry("eggs", "vejce"),
+            Map.entry("fish", "ryby"),
+            Map.entry("peanuts", "arašídy"),
+            Map.entry("soybeans", "sója"),
+            Map.entry("milk", "mléko"),
+            Map.entry("nuts", "skořápkové plody"),
+            Map.entry("celery", "celer"),
+            Map.entry("mustard", "hořčice"),
+            Map.entry("sesame-seeds", "sezam"),
+            Map.entry("sulphur-dioxide-and-sulphites", "oxid siřičitý a siřičitany"),
+            Map.entry("lupin", "vlčí bob"),
+            Map.entry("molluscs", "měkkýši"));
 
     private AllergenNames() {
     }
 
-    /** All English allergen names a food can have (same strings as stored in food_allergen). */
+    /** All Czech allergen names a food can have (same strings as stored in food_allergen). */
     public static Set<String> names() {
-        return Set.copyOf(EN.values());
+        return Set.copyOf(CS.values());
     }
 
-    static Optional<String> toTag(String englishName) {
-        return EN.entrySet().stream()
-                .filter(entry -> entry.getValue().equals(englishName))
+    static Optional<String> toTag(String czechName) {
+        return CS.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(czechName))
                 .map(entry -> "en:" + entry.getKey())
                 .findFirst();
     }
 
-    /** English name for a tag like "en:milk"; empty for non-English or unknown tags. */
-    static Optional<String> toEnglish(String tag) {
+    /** Czech name for a tag like "en:milk"; empty for unknown tags. */
+    static Optional<String> toCzech(String tag) {
         if (tag == null || !tag.startsWith("en:")) {
             return Optional.empty();
         }
-        return Optional.ofNullable(EN.get(tag.substring(3)));
+        return Optional.ofNullable(CS.get(tag.substring(3)));
     }
 }

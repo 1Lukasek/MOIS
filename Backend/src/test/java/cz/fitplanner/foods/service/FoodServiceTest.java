@@ -39,6 +39,8 @@ class FoodServiceTest {
     @Test
     void searchPrefersCzechOpenFoodFactsNames() {
         when(mealCatalog.foods()).thenReturn(List.of());
+        when(translator.translateToCzech(List.of("Chocolate spread")))
+                .thenReturn(List.of("Čokoládová pomazánka"));
         when(off.search(null, List.of(), 0, 20)).thenReturn(new SearchResponse(List.of(
                 new ProductSearchHit("111", "English title", "Czech title", "Český název", List.of(), null),
                 new ProductSearchHit("222", "Chocolate spread", "", List.of(), null)),
@@ -46,7 +48,7 @@ class FoodServiceTest {
 
         var response = service.search(null, null, 0, 20);
 
-        assertEquals(List.of("Český název", "Chocolate spread"),
+        assertEquals(List.of("Český název", "Čokoládová pomazánka"),
                 response.items().stream().map(item -> item.name()).toList());
     }
 
