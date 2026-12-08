@@ -45,13 +45,13 @@ export default function AuthScreen({
           <span className="font-[Manrope] text-xl font-bold">FitPlanner</span>
         </div>
         <span className="text-[10px] font-extrabold tracking-[1.4px] text-[#8c5cf6]">
-          OSOBNÍ JÍDELNÍČEK
+          TRÉNINK A JÍDELNÍČEK
         </span>
         <h1 className="mt-2 text-2xl font-extrabold">
           {isRegistering ? "Vytvoř si účet" : "Vítej zpět"}
         </h1>
         <p className="mt-2 text-sm text-[#77737d]">
-          Přihlas se a měj svůj jídelníček bezpečně uložený.
+          Přihlas se a měj svůj plán, jídelníček a pokrok bezpečně uložené.
         </p>
 
         <form className="mt-7 grid gap-4" onSubmit={submit}>

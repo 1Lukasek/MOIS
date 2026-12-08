@@ -51,9 +51,12 @@ function localDateString(date: Date): string {
 export default function PersonalSettings({
   token,
   onUnauthorized,
+  onSaved,
 }: {
   token: string;
   onUnauthorized: () => void;
+  /** The saved data, for the name and the initials shown elsewhere. */
+  onSaved: (personal: ProfilePersonal) => void;
 }) {
   const [form, setForm] = useState<PersonalForm | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,6 +104,7 @@ export default function PersonalSettings({
     try {
       const saved = await savePersonalSettings(token, toPersonal(form));
       setForm(toForm(saved));
+      onSaved(saved);
       setMessage("Osobní údaje byly uložené do účtu.");
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) {

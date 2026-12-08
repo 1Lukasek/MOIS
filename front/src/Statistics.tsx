@@ -9,7 +9,7 @@ import {
 } from "./api";
 import { ColumnChart, LineChart } from "./charts";
 import { historyDate, volumeLabel } from "./HistoryTable";
-import { bestLabel, kg } from "./sets";
+import { bestLabel, kg, signed } from "./sets";
 import { Button, Icon } from "./ui";
 
 type Period = 1 | 3 | 12;
@@ -45,8 +45,6 @@ function periodStart(today: string, months: number): string {
 }
 
 const shortDate = (isoDate: string) => `${parse(isoDate).getDate()}. ${parse(isoDate).getMonth() + 1}.`;
-
-const signed = (value: number) => (value > 0 ? "+" : value < 0 ? "−" : "±") + kg(Math.abs(value));
 
 function plural(count: number, one: string, few: string, many: string): string {
   if (count === 1) return one;

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import AuthScreen from "./AuthScreen";
 import AiProposalCard, { proposalStateNotes, type AiProposalState } from "./AiProposal";
 import {
@@ -13,6 +13,8 @@ import {
   getGoals,
   getMeals,
   getNutritionTargets,
+  getPersonalSettings,
+  getWeightHistory,
   saveGoals,
   searchExercises,
   searchFoods,
@@ -30,7 +32,9 @@ import {
   type NutritionTargets,
   type PageResponse,
   type PlanExercise,
+  type ProfilePersonal,
   type TrainingPlan,
+  type WeightHistory,
 } from "./api";
 import { Button, Icon, type IconName } from "./ui";
 import { GoalsFields, defaultGoals, goalLabels, levelLabels, toDraft, toGoals, type GoalsDraft } from "./goals";
@@ -42,7 +46,7 @@ import AccountSettings from "./AccountSettings";
 import { useDayProgress, useTrainingPlan } from "./plans";
 import { useHistory } from "./history";
 import { HistoryTable, historyDate, volumeLabel, weekdayShort } from "./HistoryTable";
-import { LoggedSetsInfo, TimedRating, TimedTargetInfo } from "./sets";
+import { LoggedSetsInfo, TimedRating, TimedTargetInfo, kg, signed } from "./sets";
 import Statistics from "./Statistics";
 import type { Effort, LoggedSet, PersonalBest } from "./api";
 
@@ -274,10 +278,32 @@ function overviewDateLabel(date = new Date()): string {
   return `${weekday}, ${dayAndMonth}`.toLocaleUpperCase("cs-CZ");
 }
 
+/** The greeting for the time of day. */
+function greeting(date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 10) return "Dobré ráno";
+  return hour < 18 ? "Dobrý den" : "Dobrý večer";
+}
+
+function initialsOf(person: ProfilePersonal | null): string {
+  if (!person) return "";
+  return `${person.firstName.trim().charAt(0)}${person.lastName.trim().charAt(0)}`.toLocaleUpperCase("cs-CZ");
+}
+
+/** How the weight changed since the weighing before the current one; null when there is nothing to compare it with. */
+function weightChange(history: WeightHistory | null): number | null {
+  if (!history || history.currentKg === null) return null;
+  const latest = history.entries[history.entries.length - 1];
+  const previous = latest && Math.abs(latest.weightKg - history.currentKg) < 0.05
+    ? history.entries[history.entries.length - 2]
+    : latest;
+  return previous ? Math.round((history.currentKg - previous.weightKg) * 10) / 10 : null;
+}
+
 const pageCopy: Record<Page, { eyebrow: string; title: string; subtitle: string }> = {
   dashboard: {
     eyebrow: "",
-    title: "Dobré ráno, Jane",
+    title: "Přehled",
     subtitle: "",
   },
   workouts: {
@@ -367,65 +393,28 @@ function GoalsSettings({ token, onUnauthorized }: { token: string; onUnauthorize
     </form>
   );
 }
-function AutoSettingsPanel({ section, children }: { section: string; children: React.ReactNode }) {
-  const panel = useRef<HTMLElement>(null);
-  const [message, setMessage] = useState("");
-  const storageKey = `fitplanner-settings-${section}`;
-  useLayoutEffect(() => {
-    try {
-      const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-      if (!Array.isArray(stored)) return;
-      panel.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select").forEach((field, index) => {
-        const value = stored[index];
-        if (field instanceof HTMLInputElement && field.type === "checkbox") {
-          if (typeof value === "boolean") field.checked = value;
-        } else if (typeof value === "string") field.value = value;
-      });
-    } catch {
-      setMessage("Úložiště není dostupné. Změny mohou platit jen po dobu otevření této sekce.");
-    }
-  }, [storageKey]);
-  return (
-    <article ref={panel} className="panel settings-panel" onChange={() => {
-      const values = Array.from(panel.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? [])
-        .map((field) => field instanceof HTMLInputElement && field.type === "checkbox" ? field.checked : field.value);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(values));
-        setMessage("Změna byla automaticky uložena v tomto prohlížeči.");
-      } catch {
-        setMessage("Změnu se nepodařilo uložit. Platí jen do opuštění této sekce.");
-      }
-    }}>
-      {children}
-      <p className="mt-5 text-sm text-slate-600" role="status">
-        {message || "Změny se ukládají automaticky pouze v tomto prohlížeči."}
-      </p>
-    </article>
-  );
-}
 
 const darkThemeClasses = [
   "bg-[#141218]! text-slate-100 [&_*]:border-[#433c4e]!",
   "[&_:is(.panel,.metric-card,.stat-card,.week-strip,.workout-day-card,.workout-modal,.assistant-drawer,.meal-plan-generator-panel)]:bg-[#211d28]!",
   "[&_:is(.plan-overview,.workout-detail-hero)]:bg-none!",
-  "[&_:is(input,select,.segmented,.outline-button,.outline-small,.search-button,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search,.quiet-hours)]:bg-[#2b2534]!",
+  "[&_:is(input,select,.segmented,.outline-button,.outline-small,.icon-button,.library-card,.conversation-body,.ai-compose,.assistant-input,.database-search,.library-search)]:bg-[#2b2534]!",
   // The save bar takes the panel's colour: it needs a background only to stay readable while it sticks on phones.
   "[&_.settings-actions]:bg-[#211d28]!",
-  // Unchosen chips and switched-off toggles; the chosen ones are styled by the rules for :checked.
+  // Unchosen chips; the chosen ones are styled by the rules for :checked.
   "[&_.chip-options_span]:bg-[#2b2534]! [&_.chip-options_span]:text-slate-300!",
-  "[&_.toggle-row_input:not(:checked)+i]:bg-[#433c4e]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
   // The chat texts are dark grey on white by default; the user's own messages stay purple.
   "[&_:is(.chat-bubble,.ai-message)]:text-slate-100! [&_:is(.user-chat-row_.chat-bubble,.ai-message.reply)]:bg-[#5b3fa8]!",
   "[&_.ai-proposal]:bg-[#2b2534]! [&_.ai-proposal_li]:text-slate-200! [&_.ai-proposal-state.ok]:text-emerald-300! [&_.ai-proposal-state.fail]:text-red-300!",
-  "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
+  "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.detail-stats_span,.rest-pill,.library-tag,.pick-banner)]:bg-[#342b42]!",
   "[&_.calorie-ring]:after:bg-[#211d28]!",
   // :not(.danger): these two text lists outrank the red rule below, so delete buttons must be left out of them.
   "[&_:is(h1,h2,h3,strong,input,select,.exercise-weight,.day-button,.segmented_button,.settings-nav_button,.outline-small:not(.danger),.outline-button,.choice-section_legend,.form-grid_label>span,.meal-plan-generator-controls_label,.history-row_span:first-child)]:text-slate-100!",
   "[&_:is(p,small,.subtitle,.workout-meta,.macro-list_span,.meal-main>span,.goal-numbers,.macro-progress>span,.history-row,.history-head,.text-slate-600,.text-slate-700,.sets-head,.sets-label,.modal-field>span,.detail-stats_span,.rest-pill)]:text-slate-300!",
   "[&_:is(.ghost-button,.card-link,.back-button,.section-label,.eyebrow,.detail-exercise-main>span,.row-action:not(.danger),.pick-banner,.library-card_div>span,.library-tag,.chip-options_input:checked+span)]:text-violet-300!",
-  "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:bg-[#382c4b]!",
-  "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number,.muscle-visual)]:text-violet-200!",
+  "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number)]:bg-[#382c4b]!",
+  "[&_:is(.metric-icon,.meal-icon,.library-icon,.day-tile,.detail-exercise-number)]:text-violet-200!",
   "[&_:is(.trend,.delta)]:bg-[#193e30]! [&_:is(.trend,.delta)]:text-emerald-200!",
   "[&_:is(.outline-small.danger,.row-action.danger,.plan-error,.modal-error)]:text-red-300! [&_.history-row_span.partial]:text-amber-300!",
   "[&_.plot-dot]:shadow-[0_0_0_2px_#211d28]! [&_.plot-tip]:bg-[#342b42]!",
@@ -489,19 +478,42 @@ function App() {
   const [aiText, setAiText] = useState("");
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiHistory, setAiHistory] = useState<string[]>([]);
+  const [aiHistory, setAiHistory] = useState<{ text: string; time: string }[]>([]);
   const [aiStatus, setAiStatus] = useState<AiStatus>("checking");
   const aiOff = aiStatus === "off";
-  const aiToken = authSession?.token ?? null;
+  const sessionToken = authSession?.token ?? null;
+  // The name for the greeting and the sidebar, the weight for the overview.
+  const [profile, setProfile] = useState<ProfilePersonal | null>(null);
+  const [weight, setWeight] = useState<WeightHistory | null>(null);
+  const dashboardTitle = profile ? `${greeting()}, ${profile.firstName}` : greeting();
+  const currentWeight = weight?.currentKg ?? null;
+  const weightDelta = weightChange(weight);
+  useEffect(() => {
+    if (!sessionToken) return;
+    let current = true;
+    getPersonalSettings(sessionToken)
+      .then((personal) => { if (current) setProfile(personal); })
+      .catch((cause: unknown) => { if (current && cause instanceof ApiError && cause.status === 401) signOut(); });
+    return () => { current = false; };
+  }, [sessionToken]);
+  // Read whenever the overview opens: the weight may have been logged on the statistics page meanwhile.
+  useEffect(() => {
+    if (!sessionToken || activePage !== "dashboard") return;
+    let current = true;
+    getWeightHistory(sessionToken)
+      .then((history) => { if (current) setWeight(history); })
+      .catch((cause: unknown) => { if (current && cause instanceof ApiError && cause.status === 401) signOut(); });
+    return () => { current = false; };
+  }, [sessionToken, activePage]);
   // Asked whenever the assistant is opened: the key may have been added meanwhile.
   useEffect(() => {
-    if (!aiToken || (activePage !== "ai" && !assistantOpen)) return;
+    if (!sessionToken || (activePage !== "ai" && !assistantOpen)) return;
     let current = true;
-    getAiStatus(aiToken)
+    getAiStatus(sessionToken)
       .then((status) => { if (current) setAiStatus(status.configured ? "ready" : "off"); })
       .catch(() => { if (current) setAiStatus("unknown"); });
     return () => { current = false; };
-  }, [aiToken, activePage, assistantOpen]);
+  }, [sessionToken, activePage, assistantOpen]);
   // The newest message or proposal is brought into view: its confirm buttons must not hide below the fold.
   const aiEndRef = useRef<HTMLDivElement>(null);
   const aiDrawerEndRef = useRef<HTMLDivElement>(null);
@@ -845,6 +857,8 @@ function App() {
       setMealError("Relaci se nepodařilo odstranit z úložiště prohlížeče.");
     }
     setAuthSession(null);
+    setProfile(null);
+    setWeight(null);
     setSelectedMeal(null);
     setMealEntries([]);
     training.reset();
@@ -1085,8 +1099,9 @@ function App() {
     try {
       const result = await applyAiProposal(authSession.token, message.proposal.map((item) => item.action));
       updateAiMessage(index, { proposalState: "applied", proposalError: undefined });
-      const summaries = message.proposal.map((item) => item.summary);
-      setAiHistory((prev) => [...summaries, ...prev].slice(0, 6));
+      const time = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+      const changes = message.proposal.map((item) => ({ text: item.summary, time }));
+      setAiHistory((prev) => [...changes, ...prev].slice(0, 6));
       if (result.planUpdated) {
         void training.refresh();
       }
@@ -1220,8 +1235,8 @@ function App() {
         <div className="sidebar-bottom">
           <Button className={`nav-item ${activePage === "settings" ? "active" : ""}`} onClick={() => setActivePage("settings")}><Icon name="settings" />Nastavení</Button>
           <div className="profile-mini">
-            <span className="avatar">JN</span>
-            <span><strong>FitPlanner účet</strong><small>Jídelníček se ukládá</small></span>
+            <span className="avatar">{initialsOf(profile)}</span>
+            <span><strong>{profile ? `${profile.firstName} ${profile.lastName}` : ""}</strong><small>{profile?.email ?? ""}</small></span>
           </div>
           <Button className="nav-item" onClick={signOut}>Odhlásit se</Button>
         </div>
@@ -1231,7 +1246,7 @@ function App() {
         <header className="topbar">
           <div>
             <p className="eyebrow">{activePage === "dashboard" ? overviewDateLabel(new Date(`${selectedDay}T12:00:00`)) : pageCopy[activePage].eyebrow}</p>
-            <h1>{pageCopy[activePage].title}</h1>
+            <h1>{activePage === "dashboard" ? dashboardTitle : pageCopy[activePage].title}</h1>
             <p className="subtitle">{activePage === "workouts" && plan
               ? planSummary(plan)
               : activePage === "dashboard"
@@ -1241,7 +1256,6 @@ function App() {
                   : pageCopy[activePage].subtitle}</p>
           </div>
           <div className="top-actions">
-            <Button className="search-button"><Icon name="search" size={18} /><span>Hledat</span><kbd>⌘ K</kbd></Button>
             <Button className="icon-button" onClick={() => setAssistantOpen(true)}><Icon name="sparkles" /></Button>
           </div>
         </header>
@@ -1276,8 +1290,10 @@ function App() {
           </article>
           <article className="metric-card">
             <span className="metric-icon green"><Icon name="chart" /></span>
-            <div><p>Aktuální hmotnost</p><strong>82,4 <small>kg</small></strong></div>
-            <span className="delta">−0,6 kg</span>
+            <div><p>Aktuální hmotnost</p><strong>{currentWeight === null ? "–" : kg(currentWeight)} <small>kg</small></strong></div>
+            {weightDelta !== null
+              ? <span className="delta">{signed(weightDelta)} kg</span>
+              : weight && currentWeight === null && <Button className="outline-small ml-auto" onClick={() => setActivePage("stats")}>Zapsat váhu</Button>}
           </article>
         </section>
 
@@ -1363,8 +1379,7 @@ function App() {
           <div className="right-column">
             <article className="panel nutrition-panel">
               <div className="panel-heading compact">
-                <div><span className="section-label">VÝŽIVA</span><h2>Dnešní přehled</h2></div>
-                <Button className="more-button">•••</Button>
+                <div><span className="section-label">VÝŽIVA</span><h2>{selectedDay === today ? "Dnešní přehled" : "Přehled dne"}</h2></div>
               </div>
               <div className="calorie-summary">
                 <div className="calorie-ring" style={{ background: `conic-gradient(#8c5cf6 0 ${calorieProgress}%, #ede8f5 ${calorieProgress}% 100%)` }}>
@@ -1394,7 +1409,7 @@ function App() {
 
         <section className="ai-banner">
           <span className="ai-symbol"><Icon name="sparkles" size={23} /></span>
-          <div><span className="section-label">FITPLANNER AI</span><h3>Potřebuješ upravit svůj plán?</h3><p>Řekni asistentovi, co se změnilo. Trénink i jídelníček přizpůsobí během pár vteřin.</p></div>
+          <div><span className="section-label">FITPLANNER AI</span><h3>Potřebuješ upravit svůj plán?</h3><p>Řekni asistentovi, co se změnilo. Navrhne úpravu tréninku i jídelníčku a ty ji potvrdíš.</p></div>
           <Button className="ai-button" onClick={() => setAssistantOpen(true)}>Otevřít asistenta <Icon name="arrow" size={16} /></Button>
         </section>
         </>}
@@ -1513,7 +1528,7 @@ function App() {
                         <article className={`workout-day-card ${workout.tone}`} key={workout.id}>
                           <div className="workout-card-top"><span className="day-tile">{workout.day}</span><span className="state-pill">{workout.locked && <Icon name="lock" size={10} />}{workout.state}</span></div>
                           <h3>{workout.title}</h3><p>{workout.meta}</p>
-                          <div className="muscle-visual"><Icon name="dumbbell" size={32} /></div>
+                          <p className="workout-focus">{workout.focus}</p>
                           <Button className="card-link" onClick={() => setSelectedWorkout(workout)}>{workout.tone === "today" ? "Otevřít trénink" : "Zobrazit detail"} <Icon name="arrow" size={15} /></Button>
                         </article>
                       ))}
@@ -1707,7 +1722,6 @@ function App() {
                         <div key={macro[0]}><i className={String(macro[2])} /><span>{macro[0]}</span><strong>{Number(macro[1]).toFixed(1)} g</strong></div>
                       ))}
                     </div>
-                    <div className="ingredient-section"><span className="section-label">SLOŽENÍ JÍDLA</span><h3>Ingredience</h3><div><span><Icon name="check" size={14} />{selectedMeal.amountGrams} g {selectedMeal.foodName}</span></div></div>
                     <Button className="outline-small mt-5" onClick={() => removeMeal(selectedMeal.id)}>Odebrat z jídelníčku</Button>
                   </article>
                 ) : (
@@ -1770,9 +1784,9 @@ function App() {
           <section className="page-content ai-page">
             <div className="ai-workspace">
               <div className="ai-conversation panel">
-                <div className="conversation-title"><span className="ai-symbol"><Icon name="sparkles" size={21} /></span><div><strong>FitPlanner AI</strong><small role="status"><i className={aiStatus === "ready" || aiStatus === "checking" ? undefined : "off"} /> {aiStatusText[aiStatus]}</small></div><Button className="more-button">•••</Button></div>
+                <div className="conversation-title"><span className="ai-symbol"><Icon name="sparkles" size={21} /></span><div><strong>FitPlanner AI</strong><small role="status"><i className={aiStatus === "ready" || aiStatus === "checking" ? undefined : "off"} /> {aiStatusText[aiStatus]}</small></div></div>
                   <div className="conversation-body">
-                    <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Ahoj, s čím ti dnes můžu pomoct? Můžu navrhnout úpravu tréninkového plánu nebo jídelníčku, ty pak potvrdíš, a poradit s progressem.</div></div>
+                    <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Ahoj, s čím ti dnes můžu pomoct? Můžu navrhnout úpravu tréninkového plánu nebo jídelníčku, ty pak potvrdíš.</div></div>
                     {aiMessages.map((msg, idx) =>
                       msg.role === "user" ? (
                         <div className="user-chat-row" key={idx}><div className="chat-bubble">{msg.text}</div><span className="avatar">TY</span></div>
@@ -1796,7 +1810,6 @@ function App() {
                     {[
                       ["dumbbell", "Upravit trénink", "Změnit dny nebo cviky", "Tento týden můžu cvičit jen pondělí, středu a pátek."],
                       ["food", "Upravit jídelníček", "Nahradit jídlo nebo surovinu", "Nemám kuřecí maso, nahraď ho v dnešním obědě."],
-                      ["chart", "Analyzovat progres", "Shrnutí výkonů a trendů", "Jak se změnil můj bench press za poslední měsíc?"],
                     ].map((action) => <Button className="quick-action" key={action[1]} disabled={aiOff} onClick={() => setAiText(action[3])}><span className="metric-icon purple"><Icon name={action[0] as IconName} /></span><span><strong>{action[1]}</strong><small>{action[2]}</small></span><Icon name="arrow" size={16} /></Button>)}
                   </div>
                 </article>
@@ -1807,7 +1820,7 @@ function App() {
                     <p className="text-sm text-slate-600">Zatím nebyly provedeny žádné úpravy.</p>
                   ) : (
                     aiHistory.map((item, idx) => (
-                      <div key={idx}><i className="success-icon"><Icon name="check" size={13} /></i><span><strong>{item}</strong><small>Právě teď</small></span></div>
+                      <div key={idx}><i className="success-icon"><Icon name="check" size={13} /></i><span><strong>{item.text}</strong><small>{item.time}</small></span></div>
                     ))
                   )}
                 </article>
@@ -1825,7 +1838,6 @@ function App() {
                   ["account", "lock", "Účet a heslo"],
                   ["goals", "activity", "Cíle a plán"],
                   ["nutrition", "food", "Stravování"],
-                  ["notifications", "calendar", "Oznámení"],
                 ].map((item) => (
                   <Button className={settingsTab === item[0] ? "active" : ""} key={item[0]} onClick={() => setSettingsTab(item[0])}>
                     <Icon name={item[1] as IconName} size={18} /><span>{item[2]}</span><Icon name="arrow" size={15} />
@@ -1846,7 +1858,7 @@ function App() {
                   </div>
                   <p className="mt-3 text-sm text-slate-600" role="status">{themeMessage || "Volba vzhledu se ukládá automaticky v tomto prohlížeči."}</p>
                 </article>
-                {settingsTab === "profile" && authSession && <PersonalSettings token={authSession.token} onUnauthorized={signOut} />}
+                {settingsTab === "profile" && authSession && <PersonalSettings token={authSession.token} onUnauthorized={signOut} onSaved={setProfile} />}
 
                 {settingsTab === "account" && authSession && <AccountSettings token={authSession.token} onSessionChanged={acceptSession} onSignedOut={signOut} />}
 
@@ -1854,28 +1866,6 @@ function App() {
 
                 {settingsTab === "nutrition" && (
                   authSession && <DietSettings token={authSession.token} onUnauthorized={signOut} />
-                )}
-
-                {settingsTab === "notifications" && (
-                  <AutoSettingsPanel section="notifications">
-                    <div className="settings-heading"><div><h2>Oznámení</h2><p>Vyber si, co a kdy ti má FitPlanner připomenout.</p></div></div>
-                    <div className="toggle-list">
-                      {[
-                        ["Připomenutí tréninku", "Upozornění 60 minut před naplánovaným tréninkem", true],
-                        ["Denní přehled jídelníčku", "Ranní souhrn dnešních jídel a nutričních cílů", true],
-                        ["Týdenní vyhodnocení", "Souhrn progresu každou neděli večer", true],
-                        ["Tipy od AI asistenta", "Personalizovaná doporučení podle tvých výsledků", false],
-                        ["Novinky a aktualizace", "Informace o nových funkcích aplikace", false],
-                      ].map((setting) => <label className="toggle-row" key={String(setting[0])}><span><strong>{setting[0]}</strong><small>{setting[1]}</small></span><input defaultChecked={setting[2] as boolean} type="checkbox" /><i /></label>)}
-                    </div>
-                    <div className="quiet-hours">
-                      <span className="metric-icon purple"><Icon name="clock" /></span>
-                      <div><strong>Klidový režim</strong><small>Neposílat upozornění mezi</small></div>
-                      <select defaultValue="22:00"><option>21:00</option><option>22:00</option><option>23:00</option></select>
-                      <span>—</span>
-                      <select defaultValue="07:00"><option>06:00</option><option>07:00</option><option>08:00</option></select>
-                    </div>
-                  </AutoSettingsPanel>
                 )}
 
               </div>
