@@ -10,7 +10,7 @@ FitPlanner je webová aplikace určená pro plánování a evidenci sportovních
 
 Požadavky: Docker s Docker Compose.
 
-Před prvním spuštěním vytvořte v kořenové složce soubor `.env` s proměnnými `MYSQL_ROOT_PASSWORD` a `JWT_SECRET`. JWT secret musí mít alespoň 32 bajtů; lze ho vygenerovat například příkazem `openssl rand -base64 48`. Pro AI asistenta doplňte `GEMINI_API_KEY` (bez něj API `/api/ai/chat` vrátí chybu). Soubor `.env` je ignorovaný Gitem a nesdílejte ho. Změníte-li `MYSQL_ROOT_PASSWORD` u již existující databáze ve volume, backend se nepřipojí: buď heslo nechte, nebo smažte data příkazem `docker compose down -v` a spusťte stack znovu.
+Před prvním spuštěním vytvořte v kořenové složce soubor `.env` s proměnnými `MYSQL_ROOT_PASSWORD` a `JWT_SECRET`. JWT secret musí mít alespoň 32 bajtů; lze ho vygenerovat například příkazem `openssl rand -base64 48`. Pro AI asistenta doplňte `GEMINI_API_KEY` (bez něj je asistent vypnutý: stránka AI to napíše a `/api/ai/chat` vrátí chybu). Soubor `.env` je ignorovaný Gitem a nesdílejte ho. Změníte-li `MYSQL_ROOT_PASSWORD` u již existující databáze ve volume, backend se nepřipojí: buď heslo nechte, nebo smažte data příkazem `docker compose down -v` a spusťte stack znovu.
 
 Z kořenové složky projektu spusťte celý stack:
 
@@ -76,7 +76,7 @@ Co modul pokrývá:
 | Jídelníček | Denní cíl kcal a makroživin, návrh jídel podle předvoleb, ruční zápis porcí z katalogu potravin |
 | Statistiky | Tréninky, silový progres, rekordy a vývoj hmotnosti |
 
-AI asistent volá backend (`/api/ai/chat`) a model Gemini, pokud je v `.env` nastavený `GEMINI_API_KEY`.
+AI asistent volá backend a model Gemini, pokud je v `.env` nastavený `GEMINI_API_KEY`. Sám nic nemění, jen navrhuje: `POST /api/ai/chat` vrátí odpověď a návrh změn (každá změna má čitelný řádek, potravina je už vybraná), a teprve po potvrzení uživatele je `POST /api/ai/apply` provede, všechny najednou nebo žádnou. `GET /api/ai/status` říká, jestli je asistent nastavený, a stránka AI podle toho vypne zadávání. Server si rozhovor neukládá: model dostane posledních 8 zpráv, které klient pošle znovu. Hodnoty, které navrhne, hlídá `AiLimits`: množství jídla 5 až 1500 g a nejvýše 1500 kcal na položku, opakování nejvýše 50, pauza 10 až 300 s, výdrž 10 až 300 s, kardio 5 až 120 min. Co je mimo, se nenavrhne, ale uživateli se řekne proč; stejná čísla dostane i model v instrukcích. Potravina se hledá nejdřív podle českého názvu (základní potraviny z `meal-foods.csv` mají přednost, hit musí název obsahovat) a potom podle anglického, a potravina s hodnotami, které nemohou být pravdivé (kJ v poli kcal, energie, která nesedí k živinám), se přeskočí.
 
 ### Návrh use casů a jejich design
 
@@ -255,7 +255,7 @@ Spuštěná aplikace pokrývá use casy UC1 až UC7. Obrazovky a to, co v nich j
 | Jídelníček | Denní cíl, generátor z předvoleb, vyhledání potraviny, přidání a smazání porce |
 | Statistiky | Tréninky, silový progres, rekordy, zápis a křivka hmotnosti |
 | Nastavení | Osobní údaje, cíle a vybavení, dieta, změna hesla, zrušení účtu |
-| AI asistent | Chat přes Gemini; úpravy plánu podle odpovědi API (vyžaduje `GEMINI_API_KEY`) |
+| AI asistent | Chat přes Gemini; navrhuje změny plánu a jídelníčku, provedou se až po potvrzení (vyžaduje `GEMINI_API_KEY`) |
 
 Generování tréninku i jídelníčku běží na backendu z připravených šablon (CSV), ne přes jazykový model. Nutriční hodnoty porce se počítají z údajů na 100 g. Návrh další zátěže se počítá při čtení z dřívějších sérií a neukládá se zvlášť.
 

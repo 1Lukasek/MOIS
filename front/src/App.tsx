@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AuthScreen from "./AuthScreen";
+import AiProposalCard, { proposalStateNotes, type AiProposalState } from "./AiProposal";
 import {
   ApiError,
+  applyAiProposal,
   createMeal as createMealRequest,
   deleteMeal as deleteMealRequest,
   getExercise,
   getExerciseFilters,
+  getAiStatus,
   getFood,
   getGoals,
   getMeals,
@@ -14,6 +17,8 @@ import {
   searchExercises,
   searchFoods,
   sendAiMessage,
+  type AiHistoryMessage,
+  type AiProposedAction,
   type AuthSession,
   type ExerciseDetail,
   type ExerciseFilters,
@@ -215,6 +220,53 @@ const howToFailed = "Popis cviku se nepodařilo načíst.";
 
 type Page = "dashboard" | "workouts" | "meals" | "stats" | "ai" | "settings";
 
+/**
+ * A message of the assistant chat. A proposal is what the assistant suggests to change: it is made only after the
+ * user confirms it (proposalState), and proposalError says why it could not be made.
+ */
+type AiMessage = {
+  role: "user" | "assistant";
+  text: string;
+  /** An error shown in the chat; it is not part of the conversation the model is given. */
+  error?: boolean;
+  proposal?: AiProposedAction[];
+  proposalState?: AiProposalState;
+  proposalError?: string;
+};
+
+/** The server keeps no conversation: the last messages go with every question, up to this many. */
+const aiHistoryMessages = 8;
+const aiHistoryChars = 1500;
+
+/** What the model is told of a message: its text and, for a proposal, what the user did with it. */
+function aiHistoryText(message: AiMessage): string {
+  if (!message.proposal?.length || !message.proposalState) return message.text.slice(0, aiHistoryChars);
+  const note = `\n[Navržené změny (${proposalStateNotes[message.proposalState]}): ${message.proposal.map((item) => item.summary).join("; ")}]`.slice(0, aiHistoryChars);
+  return message.text.slice(0, aiHistoryChars - note.length) + note;
+}
+
+function aiConversation(messages: AiMessage[]): AiHistoryMessage[] {
+  return messages
+    .filter((message) => !message.error)
+    .slice(-aiHistoryMessages)
+    .map((message) => ({ role: message.role, text: aiHistoryText(message) }));
+}
+
+/** off: no key for the model, the assistant cannot answer. unknown: the status could not be read. */
+type AiStatus = "checking" | "ready" | "off" | "unknown";
+const aiStatusText: Record<AiStatus, string> = {
+  checking: "Zjišťuji stav asistenta…",
+  ready: "Připraven upravit tvůj plán",
+  off: "Asistent není nastavený",
+  unknown: "Stav asistenta se nepodařilo zjistit",
+};
+const aiDrawerStatusText: Record<AiStatus, string> = {
+  checking: "Zjišťuji stav…",
+  ready: "Online · připraven pomoci",
+  off: "Asistent není nastavený",
+  unknown: "Stav se nepodařilo zjistit",
+};
+
 /** "STŘEDA, 2. PROSINCE" for the given day. */
 function overviewDateLabel(date = new Date()): string {
   const weekday = new Intl.DateTimeFormat("cs-CZ", { weekday: "long" }).format(date);
@@ -363,6 +415,9 @@ const darkThemeClasses = [
   "[&_.chip-options_span]:bg-[#2b2534]! [&_.chip-options_span]:text-slate-300!",
   "[&_.toggle-row_input:not(:checked)+i]:bg-[#433c4e]!",
   "[&_:is(.chat-bubble,.ai-message,.segmented_button.selected,.settings-nav_button.active)]:bg-[#342b42]!",
+  // The chat texts are dark grey on white by default; the user's own messages stay purple.
+  "[&_:is(.chat-bubble,.ai-message)]:text-slate-100! [&_:is(.user-chat-row_.chat-bubble,.ai-message.reply)]:bg-[#5b3fa8]!",
+  "[&_.ai-proposal]:bg-[#2b2534]! [&_.ai-proposal_li]:text-slate-200! [&_.ai-proposal-state.ok]:text-emerald-300! [&_.ai-proposal-state.fail]:text-red-300!",
   "[&_:is(.choice-card.selected,.chip-options_input:checked+span,.meal-nutrition-grid>div,.ingredient-section_span,.detail-stats_span,.rest-pill,.library-tag,.pick-banner,kbd)]:bg-[#342b42]!",
   "[&_.calorie-ring]:after:bg-[#211d28]!",
   // :not(.danger): these two text lists outrank the red rule below, so delete buttons must be left out of them.
@@ -432,9 +487,28 @@ function App() {
   const week = useMemo(() => weekDays(weekStart), [weekStart]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aiText, setAiText] = useState("");
-  const [aiMessages, setAiMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
+  const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiHistory, setAiHistory] = useState<string[]>([]);
+  const [aiStatus, setAiStatus] = useState<AiStatus>("checking");
+  const aiOff = aiStatus === "off";
+  const aiToken = authSession?.token ?? null;
+  // Asked whenever the assistant is opened: the key may have been added meanwhile.
+  useEffect(() => {
+    if (!aiToken || (activePage !== "ai" && !assistantOpen)) return;
+    let current = true;
+    getAiStatus(aiToken)
+      .then((status) => { if (current) setAiStatus(status.configured ? "ready" : "off"); })
+      .catch(() => { if (current) setAiStatus("unknown"); });
+    return () => { current = false; };
+  }, [aiToken, activePage, assistantOpen]);
+  // The newest message or proposal is brought into view: its confirm buttons must not hide below the fold.
+  const aiEndRef = useRef<HTMLDivElement>(null);
+  const aiDrawerEndRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (aiMessages.length === 0 && !aiLoading) return;
+    (assistantOpen ? aiDrawerEndRef : aiEndRef).current?.scrollIntoView({ block: "nearest" });
+  }, [aiMessages, aiLoading, assistantOpen]);
   const [workoutTab, setWorkoutTab] = useState<"plan" | "history" | "library">("plan");
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
   const [dialog, setDialog] = useState<PlanDialog | null>(null);
@@ -967,8 +1041,9 @@ function App() {
   }
   async function sendAiCommand() {
     const trimmed = aiText.trim();
-    if (!trimmed || !authSession || aiLoading) return;
+    if (!trimmed || !authSession || aiLoading || aiOff) return;
 
+    const history = aiConversation(aiMessages);
     setAiText("");
     setAiMessages((prev) => [...prev, { role: "user", text: trimmed }]);
     setAiLoading(true);
@@ -977,15 +1052,45 @@ function App() {
       const res = await sendAiMessage(authSession.token, {
         message: trimmed,
         selectedDate: selectedDay,
+        history,
       });
-      setAiMessages((prev) => [...prev, { role: "assistant", text: res.reply }]);
-      if (res.actions.length > 0) {
-        setAiHistory((prev) => [...res.actions, ...prev].slice(0, 6));
+      setAiMessages((prev) => {
+        if (res.proposal.length === 0) return [...prev, { role: "assistant", text: res.reply }];
+        // Only one proposal is open at a time: a new one replaces the one still waiting.
+        const open = prev.map((message): AiMessage => message.proposalState === "pending" ? { ...message, proposalState: "superseded" } : message);
+        return [...open, { role: "assistant", text: res.reply, proposal: res.proposal, proposalState: "pending" }];
+      });
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        signOut();
+        return;
       }
-      if (res.planUpdated) {
+      const msg = cause instanceof Error ? cause.message : "Asistent teď neodpovídá.";
+      setAiMessages((prev) => [...prev, { role: "assistant", text: msg, error: true }]);
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function updateAiMessage(index: number, change: Partial<AiMessage>) {
+    setAiMessages((prev) => prev.map((message, position) => position === index ? { ...message, ...change } : message));
+  }
+
+  /** The changes of a proposal are made all together by the server, or none of them. */
+  async function confirmAiProposal(index: number) {
+    const message = aiMessages[index];
+    if (!authSession || !message?.proposal || message.proposalState !== "pending") return;
+
+    updateAiMessage(index, { proposalState: "applying" });
+    try {
+      const result = await applyAiProposal(authSession.token, message.proposal.map((item) => item.action));
+      updateAiMessage(index, { proposalState: "applied", proposalError: undefined });
+      const summaries = message.proposal.map((item) => item.summary);
+      setAiHistory((prev) => [...summaries, ...prev].slice(0, 6));
+      if (result.planUpdated) {
         void training.refresh();
       }
-      if (res.mealsUpdated) {
+      if (result.mealsUpdated) {
         getMeals(authSession.token, selectedDay).then(setMealEntries).catch(() => {});
       }
     } catch (cause) {
@@ -993,11 +1098,24 @@ function App() {
         signOut();
         return;
       }
-      const msg = cause instanceof Error ? cause.message : "Asistent teď neodpovídá.";
-      setAiMessages((prev) => [...prev, { role: "assistant", text: msg }]);
-    } finally {
-      setAiLoading(false);
+      updateAiMessage(index, {
+        proposalState: "failed",
+        proposalError: cause instanceof Error ? cause.message : "Asistent teď neodpovídá.",
+      });
     }
+  }
+
+  function aiProposalCard(message: AiMessage, index: number) {
+    if (!message.proposal || !message.proposalState) return null;
+    return (
+      <AiProposalCard
+        proposal={message.proposal}
+        state={message.proposalState}
+        error={message.proposalError}
+        onConfirm={() => void confirmAiProposal(index)}
+        onReject={() => updateAiMessage(index, { proposalState: "rejected" })}
+      />
+    );
   }
 
   function openFoodSearch() {
@@ -1652,23 +1770,24 @@ function App() {
           <section className="page-content ai-page">
             <div className="ai-workspace">
               <div className="ai-conversation panel">
-                <div className="conversation-title"><span className="ai-symbol"><Icon name="sparkles" size={21} /></span><div><strong>FitPlanner AI</strong><small><i /> Připraven upravit tvůj plán</small></div><Button className="more-button">•••</Button></div>
+                <div className="conversation-title"><span className="ai-symbol"><Icon name="sparkles" size={21} /></span><div><strong>FitPlanner AI</strong><small role="status"><i className={aiStatus === "ready" || aiStatus === "checking" ? undefined : "off"} /> {aiStatusText[aiStatus]}</small></div><Button className="more-button">•••</Button></div>
                   <div className="conversation-body">
-                    <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Ahoj, s čím ti dnes můžu pomoct? Můžu upravit tréninkový plán, jídelníček nebo poradit s progressem.</div></div>
+                    <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Ahoj, s čím ti dnes můžu pomoct? Můžu navrhnout úpravu tréninkového plánu nebo jídelníčku, ty pak potvrdíš, a poradit s progressem.</div></div>
                     {aiMessages.map((msg, idx) =>
                       msg.role === "user" ? (
                         <div className="user-chat-row" key={idx}><div className="chat-bubble">{msg.text}</div><span className="avatar">TY</span></div>
                       ) : (
-                        <div className="assistant-chat-row" key={idx}><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">{msg.text}</div></div>
+                        <div className="assistant-chat-row" key={idx}><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-column"><div className="chat-bubble">{msg.text}</div>{aiProposalCard(msg, idx)}</div></div>
                       )
                     )}
-                    {aiLoading && <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Přemýšlím a upravuji plán…</div></div>}
+                    {aiLoading && <div className="assistant-chat-row"><span className="bot-avatar"><Icon name="bot" size={18} /></span><div className="chat-bubble">Přemýšlím…</div></div>}
+                    <div ref={aiEndRef} />
                   </div>
                 <form className="ai-compose" onSubmit={(event) => { event.preventDefault(); sendAiCommand(); }}>
-                  <input aria-label="Zpráva pro AI asistenta" value={aiText} onChange={(event) => setAiText(event.target.value)} placeholder="Napiš například: Tento týden můžu cvičit jen 3 dny…" />
-                  <Button className="send-button" type="submit"><Icon name="arrow" size={18} /></Button>
+                  <input aria-label="Zpráva pro AI asistenta" disabled={aiOff} value={aiText} onChange={(event) => setAiText(event.target.value)} placeholder={aiOff ? "Asistent není nastavený." : "Napiš například: Tento týden můžu cvičit jen 3 dny…"} />
+                  <Button className="send-button" type="submit" disabled={aiOff}><Icon name="arrow" size={18} /></Button>
                 </form>
-                <small className="ai-disclaimer">AI může dělat chyby. Důležité změny plánu si vždy zkontroluj.</small>
+                <small className="ai-disclaimer">AI může dělat chyby. Změny plánu a jídelníčku se provedou až po tvém potvrzení.</small>
               </div>
               <aside className="ai-tools">
                 <article className="panel">
@@ -1678,7 +1797,7 @@ function App() {
                       ["dumbbell", "Upravit trénink", "Změnit dny nebo cviky", "Tento týden můžu cvičit jen pondělí, středu a pátek."],
                       ["food", "Upravit jídelníček", "Nahradit jídlo nebo surovinu", "Nemám kuřecí maso, nahraď ho v dnešním obědě."],
                       ["chart", "Analyzovat progres", "Shrnutí výkonů a trendů", "Jak se změnil můj bench press za poslední měsíc?"],
-                    ].map((action) => <Button className="quick-action" key={action[1]} onClick={() => setAiText(action[3])}><span className="metric-icon purple"><Icon name={action[0] as IconName} /></span><span><strong>{action[1]}</strong><small>{action[2]}</small></span><Icon name="arrow" size={16} /></Button>)}
+                    ].map((action) => <Button className="quick-action" key={action[1]} disabled={aiOff} onClick={() => setAiText(action[3])}><span className="metric-icon purple"><Icon name={action[0] as IconName} /></span><span><strong>{action[1]}</strong><small>{action[2]}</small></span><Icon name="arrow" size={16} /></Button>)}
                   </div>
                 </article>
                 <article className="panel recent-changes">
@@ -1821,23 +1940,27 @@ function App() {
           <aside className="assistant-drawer" onClick={(event) => event.stopPropagation()}>
             <div className="assistant-head">
               <span className="ai-symbol"><Icon name="sparkles" size={21} /></span>
-              <div><strong>FitPlanner AI</strong><small>Online · připraven pomoci</small></div>
+              <div><strong>FitPlanner AI</strong><small role="status">{aiDrawerStatusText[aiStatus]}</small></div>
               <Button className="close-button" onClick={() => setAssistantOpen(false)}>×</Button>
             </div>
             <div className="assistant-body">
-              <div className="ai-message">Ahoj, co dnes potřebuješ upravit? Můžu změnit trénink nebo jídelníček.</div>
+              <div className="ai-message">Ahoj, co dnes potřebuješ upravit? Navrhnu změnu tréninku nebo jídelníčku a provedu ji, až ji potvrdíš.</div>
               {aiMessages.map((msg, idx) => (
-                <div className={`ai-message ${msg.role === "user" ? "reply" : ""}`} key={idx}>{msg.text}</div>
+                <Fragment key={idx}>
+                  <div className={`ai-message ${msg.role === "user" ? "reply" : ""}`}>{msg.text}</div>
+                  {aiProposalCard(msg, idx)}
+                </Fragment>
               ))}
-              {aiLoading && <div className="ai-message">Zpracovávám požadavek…</div>}
+              {aiLoading && <div className="ai-message">Přemýšlím…</div>}
+              <div ref={aiDrawerEndRef} />
               <div className="suggestions">
-                <Button onClick={() => setAiText("Přesuň pondělní trénink na pátek")}>Přesunout trénink</Button>
-                <Button onClick={() => setAiText("Přidej k dnešnímu obědu 150 g lososa")}>Přidat jídlo</Button>
+                <Button disabled={aiOff} onClick={() => setAiText("Přesuň pondělní trénink na pátek")}>Přesunout trénink</Button>
+                <Button disabled={aiOff} onClick={() => setAiText("Přidej k dnešnímu obědu 150 g lososa")}>Přidat jídlo</Button>
               </div>
             </div>
             <form className="assistant-input" onSubmit={(event) => { event.preventDefault(); sendAiCommand(); }}>
-              <input aria-label="Zpráva pro AI asistenta" onChange={(event) => setAiText(event.target.value)} placeholder="Napiš, co chceš změnit…" value={aiText} />
-              <Button className="send-button" onClick={sendAiCommand} type="button"><Icon name="arrow" size={18} /></Button>
+              <input aria-label="Zpráva pro AI asistenta" disabled={aiOff} onChange={(event) => setAiText(event.target.value)} placeholder={aiOff ? "Asistent není nastavený." : "Napiš, co chceš změnit…"} value={aiText} />
+              <Button className="send-button" disabled={aiOff} onClick={sendAiCommand} type="button"><Icon name="arrow" size={18} /></Button>
             </form>
           </aside>
         </div>

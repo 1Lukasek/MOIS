@@ -736,21 +736,52 @@ export function deleteMeal(token: string, mealId: number): Promise<void> {
   return request(`/api/meals/${mealId}`, token, { method: "DELETE" });
 }
 
+/** A message of the conversation; the server keeps none, so the last ones are sent again with every question. */
+export type AiHistoryMessage = {
+  role: "user" | "assistant";
+  text: string;
+};
+
 export type AiChatRequest = {
   message: string;
   selectedDate: string;
+  history: AiHistoryMessage[];
 };
 
+/** One change in the form /api/ai/apply takes it. The client does not read it, it only sends it back. */
+export type AiAction = { type: string; [field: string]: unknown };
+
+/** summary is the line the user reads before confirming. */
+export type AiProposedAction = {
+  action: AiAction;
+  summary: string;
+};
+
+/** The assistant only suggests changes (proposal, empty when it just answers): none is made before it is confirmed. */
 export type AiChatResponse = {
   reply: string;
+  proposal: AiProposedAction[];
+};
+
+export type AiApplyResponse = {
+  applied: number;
   planUpdated: boolean;
   mealsUpdated: boolean;
-  actions: string[];
 };
+
+/** configured is false while the assistant has no key for the model, so it cannot answer. */
+export function getAiStatus(token: string): Promise<{ configured: boolean }> {
+  return request("/api/ai/status", token);
+}
 
 export function sendAiMessage(
   token: string,
   body: AiChatRequest,
 ): Promise<AiChatResponse> {
   return request("/api/ai/chat", token, json("POST", body));
+}
+
+/** Makes the confirmed changes, all together or none. */
+export function applyAiProposal(token: string, actions: AiAction[]): Promise<AiApplyResponse> {
+  return request("/api/ai/apply", token, json("POST", { actions }));
 }
