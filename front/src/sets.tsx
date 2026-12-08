@@ -56,6 +56,11 @@ export function kg(value: number): string {
   return value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 });
 }
 
+/** A change of kilograms with its sign: "+0,6", "−0,6", "±0". */
+export function signed(value: number): string {
+  return (value > 0 ? "+" : value < 0 ? "−" : "±") + kg(Math.abs(value));
+}
+
 /** "8 × 60 kg · 8 × 62,5 kg"; a set without weight is just "12 ×". */
 export function formatSets(sets: { reps: number; weightKg: number | null }[]): string {
   return sets.map((set) => (set.weightKg ? `${set.reps} × ${kg(set.weightKg)} kg` : `${set.reps} ×`)).join(" · ");

@@ -33,7 +33,7 @@ const defaultForm: DietForm = {
   mealsPerDay: 5,
   allergies: [],
   avoidedFoods: "",
-  preferredProteins: ["Kuřecí maso", "Ryby", "Vejce", "Mléčné výrobky"],
+  preferredProteins: [],
 };
 
 function dietOption(value: string | null): DietOption {
@@ -61,49 +61,6 @@ function fromProfile(diet: ProfileDiet): DietForm {
     avoidedFoods: (diet.avoidedFoods ?? []).join(", "),
     preferredProteins: diet.preferredProteins ?? [],
   };
-}
-
-function legacySettings(allergens: string[]): { form: DietForm | null; error: string } {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem("fitplanner-settings-nutrition") ?? "null");
-    if (!Array.isArray(stored)) return { form: null, error: "" };
-
-    const excluded = typeof stored[2] === "string"
-      ? stored[2].split(",").map((value: string) => value.trim()).filter(Boolean)
-      : [];
-    const allergies: string[] = [];
-    const avoidedFoods: string[] = [];
-    for (const value of excluded) {
-      const match = allergens.find((allergen) => allergen.toLocaleLowerCase("cs-CZ") === value.toLocaleLowerCase("cs-CZ"));
-      if (match) {
-        allergies.push(match);
-      } else if (value.toLocaleLowerCase("cs-CZ") === "laktóza" && allergens.includes("mléko")) {
-        allergies.push("mléko");
-      } else {
-        avoidedFoods.push(value);
-      }
-    }
-
-    const savedMeals = Number(stored[1]);
-    const proteinSelections = proteinOptions.filter((_, index) => stored[index + 3] === true);
-    return {
-      form: {
-        dietType: dietOption(typeof stored[0] === "string" ? stored[0] : null),
-        mealsPerDay: Number.isInteger(savedMeals) && savedMeals >= 3 && savedMeals <= 6
-          ? savedMeals
-          : defaultForm.mealsPerDay,
-        allergies,
-        avoidedFoods: avoidedFoods.join(", "),
-        preferredProteins: proteinSelections,
-      },
-      error: "",
-    };
-  } catch {
-    return {
-      form: null,
-      error: "Starší nastavení prohlížeče se nepodařilo načíst. Můžeš ho zadat znovu.",
-    };
-  }
 }
 
 function toProfile(form: DietForm): ProfileDiet {
@@ -147,11 +104,8 @@ export default function DietSettings({
           setMessage("Nastavení se načetlo z tvého účtu.");
           return;
         }
-        const legacy = legacySettings(availableAllergens);
-        setForm(legacy.form ?? defaultForm);
-        setMessage(legacy.error || (legacy.form
-          ? "Načetlo se nastavení uložené v tomto prohlížeči. Ulož ho do účtu."
-          : "Preference zatím nejsou uložené."));
+        setForm(defaultForm);
+        setMessage("Preference zatím nejsou uložené.");
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
