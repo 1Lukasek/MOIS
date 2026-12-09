@@ -199,8 +199,8 @@
   .node p { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
   .node.main p { color: #b7b2bd; }
   .flow .arrow { text-align: center; }
-  .side-nodes { display: grid; gap: 12px; }
-  .side-nodes .node { min-height: 0; padding: 16px 18px; }
+  .side-nodes { display: grid; gap: 8px; }
+  .side-nodes .node { min-height: 0; padding: 12px 16px; }
   .side-nodes strong { font-size: 20px; }
 
   .uc {
@@ -213,8 +213,8 @@
     background: white;
     border: 1px solid var(--line);
     border-radius: 16px;
-    padding: 22px 22px 20px;
-    min-height: 168px;
+    padding: 18px 20px 16px;
+    min-height: 148px;
   }
   .uc article:last-child { grid-column: span 1; }
   .uc .id { color: var(--purple); font-weight: 800; font-size: 14px; letter-spacing: 1px; }
@@ -470,13 +470,13 @@
       </div>
     </section>
 
-    <section class="slide" data-notes="Big picture. Uživatel vidí jen web. Data jdou přes API do MySQL. Tři vnější služby: potraviny, cviky při startu, překlad názvů. Zdůrazni, že vše visí na jednom účtu.">
+    <section class="slide" data-notes="Big picture. Uživatel vidí jen web. Data jdou přes API do MySQL. Vnější služby: potraviny, cviky při startu, překlad názvů a Gemini pro asistenta. Zdůrazni, že vše visí na jednom účtu a že asistent sám nic neuloží.">
       <p class="kicker">Big picture modulu</p>
       <h2>Webová aplikace nad jedním účtem.</h2>
       <div class="flow">
         <div class="node"><small>ČLOVĚK</small><strong>Uživatel</strong><p>Prohlížeč na notebooku</p></div>
         <div class="arrow">→</div>
-        <div class="node"><small>WEB</small><strong>React</strong><p>Přehled, trénink, jídlo, statistiky</p></div>
+        <div class="node"><small>WEB</small><strong>React</strong><p>Přehled, trénink, jídlo, asistent</p></div>
         <div class="arrow">→</div>
         <div class="node main"><small>API</small><strong>Spring Boot</strong><p>Pravidla plánu, výživy a účtu</p></div>
         <div class="arrow">→</div>
@@ -484,14 +484,15 @@
           <div class="node"><strong>MySQL</strong><p style="margin:4px 0 0;color:#6f6b74;font-size:16px">Účet, plány, jídla, váha</p></div>
           <div class="node"><strong>Open Food Facts</strong><p style="margin:4px 0 0;color:#6f6b74;font-size:16px">Vyhledání potravin</p></div>
           <div class="node"><strong>Wger + LibreTranslate</strong><p style="margin:4px 0 0;color:#6f6b74;font-size:16px">Katalog cviků a české názvy</p></div>
+          <div class="node"><strong>Gemini</strong><p style="margin:4px 0 0;color:#6f6b74;font-size:16px">Návrh změn, až po potvrzení</p></div>
         </div>
       </div>
       <p class="deps">Trénink, jídelníček i statistiky čtou <b>stejný účet</b>. Obrazovka si bere data, až když ji uživatel otevře.</p>
     </section>
 
-    <section class="slide" data-notes="Use casy jen přehlédni. Aktér je pořád jeden uživatel. Závislosti řekni jednou větou: bez profilu není generování, bez plánu není evidence, statistiky čtou záznamy.">
+    <section class="slide" data-notes="Use casy jen přehlédni. Aktér je pořád jeden uživatel. Závislosti řekni jednou větou: bez profilu není generování, bez plánu není evidence, statistiky čtou záznamy. Asistent jen navrhuje, zápis je až po potvrzení.">
       <p class="kicker">Use casy</p>
-      <h2>Sedm činností jednoho uživatele.</h2>
+      <h2>Osm činností jednoho uživatele.</h2>
       <div class="uc">
         <article>
           <div class="id">UC1</div>
@@ -529,11 +530,12 @@
           <p>Změna hesla odhlásí ostatní zařízení. Zrušení účet uzavře.</p>
         </article>
         <article>
-          <div class="id">VAZBY</div>
-          <h3>Na čem stojí</h3>
-          <p>Plán a jídlo potřebují profil. Evidence potřebuje plán. Statistiky čtou záznamy.</p>
+          <div class="id">UC8</div>
+          <h3>Asistent</h3>
+          <p>Požadavek větou. Gemini navrhne změnu, zapíše se až po potvrzení.</p>
         </article>
       </div>
+      <p class="deps">Plán a jídlo potřebují profil. Evidence potřebuje plán. Statistiky čtou záznamy. Asistent čte stejný účet.</p>
     </section>
 
     <section class="slide" data-notes="U tréninku zdůrazni jednu věc: uživatel má pořád jeden aktuální plán. Odkud vznikl, je vedlejší. Generátor hlídá vybavení a délku. Starý plán se nemaže z databáze.">
@@ -623,7 +625,7 @@
             <li>Přehled</li>
             <li>Tréninky a knihovna</li>
             <li>Jídelníček</li>
-            <li>Statistiky a nastavení</li>
+            <li>Statistiky, asistent a nastavení</li>
           </ul>
         </article>
         <article class="card" style="background:#19171d;color:#f7f5fa;border-color:#19171d">
@@ -637,6 +639,7 @@
             <span class="mod"><em>foods</em> potraviny</span>
             <span class="mod"><em>meals</em> jídelníček</span>
             <span class="mod"><em>nutrition</em> denní cíl</span>
+            <span class="mod"><em>ai</em> Gemini, návrh změn</span>
           </div>
         </article>
       </div>
@@ -666,14 +669,42 @@
             <tr><td>MySQL</td><td>localhost:3307</td></tr>
             <tr><td>Překladač</td><td>jen uvnitř sítě</td></tr>
           </table>
-          <p style="margin:16px 0 0;color:#b7b2bd;font-size:18px">Backend čeká, až naběhne databáze a překladač. Data přežijí vypnutí.</p>
+          <p style="margin:16px 0 0;color:#b7b2bd;font-size:18px">Backend čeká na databázi a překladač. Asistent potřebuje GEMINI_API_KEY v .env.</p>
         </article>
       </div>
     </section>
 
-    <section class="slide" data-notes="Buď upřímný k AI. Obrazovka v aplikaci je, model za ní není. Plány vznikají ze šablon. Když se někdo zeptá, řekni to hned, ať to nevypadá jako nedodělek objevený až při dotazu.">
+    <section class="slide" data-notes="Asistent je živý. Řekni pořadí: uživatel napíše větu, model vrátí návrh, nic se neuloží, dokud to nepotvrdí. Bez klíče je stránka vypnutá. Týdenní plán a recepty pořád jedou ze šablon, model je jen upravuje.">
+      <p class="kicker">UC8 · AI asistent</p>
+      <h2>Napíšeš větu. Změna se uloží až po potvrzení.</h2>
+      <div class="cards four" style="margin-top:34px">
+        <article class="card">
+          <span class="num">01</span>
+          <h3>Požadavek</h3>
+          <p>Třeba přesunout trénink nebo přidat jídlo. Model dostane posledních osm zpráv.</p>
+        </article>
+        <article class="card">
+          <span class="num">02</span>
+          <h3>Kontext účtu</h3>
+          <p>Gemini vidí profil, cíl, aktuální plán a jídla otevřeného dne.</p>
+        </article>
+        <article class="card">
+          <span class="num">03</span>
+          <h3>Návrh</h3>
+          <p>Odpověď česky a nejvýše deset změn. Mimo rozsah gramů, kcal nebo sérií se návrh neudělá.</p>
+        </article>
+        <article class="card">
+          <span class="num">04</span>
+          <h3>Potvrzení</h3>
+          <p>Uživatel návrh přijme, nebo odmítne. Přijaté změny se zapíšou všechny, nebo žádná.</p>
+        </article>
+      </div>
+      <div class="callout">Bez <span>GEMINI_API_KEY</span> je asistent vypnutý. Rozhovor se na serveru neukládá. Nový týden a recepty dál vznikají ze šablon.</div>
+    </section>
+
+    <section class="slide" data-notes="Use casy UC1 až UC8 jsou hotové. U asistenta zopakuj jen to, že zapisuje až po potvrzení. Generátor plánu a receptů je pořád šablona, ne model.">
       <p class="kicker">Implementovaný modul</p>
-      <h2>Use casy UC1 až UC7 jsou v aplikaci.</h2>
+      <h2>Use casy UC1 až UC8 jsou v aplikaci.</h2>
       <div class="check">
         <div><i>✓</i> Registrace, přihlášení, změna hesla, zrušení účtu</div>
         <div><i>✓</i> Profil, cíle, vybavení a stravovací omezení</div>
@@ -681,11 +712,12 @@
         <div><i>✓</i> Odškrtávání, série, zámek dne a progrese</div>
         <div><i>✓</i> Návrh jídelníčku a ruční porce z katalogu</div>
         <div><i>✓</i> Statistiky tréninku, rekordy a křivka váhy</div>
+        <div><i>✓</i> Asistent: návrh změn plánu a jídelníčku, zápis po potvrzení</div>
       </div>
-      <div class="note-bar">Obrazovka AI asistenta je prototyp s pevnou odpovědí. Trénink i jídelníček se generují z připravených šablon, ne z jazykového modelu.</div>
+      <div class="note-bar">Týdenní plán a recepty vznikají ze šablon. Gemini je upravuje, až když uživatel návrh potvrdí.</div>
     </section>
 
-    <section class="slide" data-notes="Poslední slide. Přečti pět kroků a přepni prohlížeč na localhost:5173. Účet si klidně založ před hodinou, ať první start nestahuje katalog před publikem. Pak otevři otázky.">
+    <section class="slide" data-notes="Poslední slide. Přečti kroky a přepni prohlížeč na localhost:5173. Účet si založ předem. U asistenta ukaž návrh a teprve potom potvrzení, ať je vidět, že sám nic neuloží. Pak otevři otázky.">
       <p class="kicker">Ukázka z notebooku</p>
       <h2>Teď stejný účet v prohlížeči.</h2>
       <div class="demo">
@@ -693,7 +725,7 @@
         <div><i>2</i> V nastavení údaje, cíl, vybavení a strava. Na jídelníčku denní cíl.</div>
         <div><i>3</i> Vygenerovat trénink, odškrtnout cvik a zapsat sérii.</div>
         <div><i>4</i> Nechat navrhnout jídelníček a přidat jednu potravinu.</div>
-        <div><i>5</i> Zapsat váhu a ukázat vzniklý trénink ve statistikách.</div>
+        <div><i>5</i> Asistentovi napsat úpravu, ukázat návrh a až potom ho potvrdit.</div>
       </div>
       <div class="title-foot" style="border-top:1px solid #e6e2e8;margin-top:28px">
         <div>
