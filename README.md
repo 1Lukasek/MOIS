@@ -40,7 +40,7 @@ https://chatgpt.com/share/6abe6383-c28c-83ed-87b9-fdf66495e78c
 
 Člověk, který chce cvičit a jíst podle cíle, dnes skládá plán z několika míst: cviky hledá v katalogu, jídelníček v jiné aplikaci a váhu si zapisuje bokem. Čísla se nesčítají a plán se nepřizpůsobí tomu, co má doma za vybavení nebo jaké potraviny nesmí.
 
-FitPlanner to dává do jednoho účtu. Uživatel si nastaví tělesné údaje, cíl (nabírání svalů, redukce, udržení váhy, kondice) a vybavení. Aplikace z toho sestaví týdenní trénink a denní jídelníček, spočítá kalorie a makroživiny a nechá ho zapisovat odcvičené série i snědená jídla. Postup v čase vidí na statistikách hmotnosti, objemu a osobních rekordech.
+FitPlanner to dává do jednoho účtu. Uživatel si nastaví tělesné údaje, cíl (nabírání svalů, redukce, udržení váhy, kondice) a vybavení. Aplikace z toho sestaví týdenní trénink a denní jídelníček, spočítá kalorie a makroživiny a nechá ho zapisovat odcvičené série i snědená jídla. Postup v čase vidí na statistikách hmotnosti, objemu a osobních rekordech. Úpravu plánu nebo jídelníčku může napsat větou: asistent změnu navrhne a uloží ji až po potvrzení.
 
 Řešený problém je tedy plánování a evidence tréninku a stravy pro jednoho uživatele, s daty vázanými na jeho účet.
 
@@ -57,6 +57,7 @@ flowchart LR
   off[Open Food Facts]
   wger[Wger katalog cviků]
   lt[LibreTranslate]
+  gemini[Gemini]
 
   uzivatel --> fe
   fe -->|HTTPS /api| api
@@ -64,6 +65,7 @@ flowchart LR
   api -->|vyhledání potravin| off
   api -->|stažení katalogu při startu| wger
   api -->|české názvy potravin| lt
+  api -->|návrh změn| gemini
 ```
 
 Co modul pokrývá:
@@ -75,8 +77,7 @@ Co modul pokrývá:
 | Trénink | Vygenerovaný nebo vlastní týdenní plán, odškrtávání, zápis sérií, postupné zvyšování zátěže, knihovna a historie |
 | Jídelníček | Denní cíl kcal a makroživin, návrh jídel podle předvoleb, ruční zápis porcí z katalogu potravin |
 | Statistiky | Tréninky, silový progres, rekordy a vývoj hmotnosti |
-
-AI asistent volá backend a model Gemini, pokud je v `.env` nastavený `GEMINI_API_KEY`. Sám nic nemění, jen navrhuje: `POST /api/ai/chat` vrátí odpověď a návrh změn (každá změna má čitelný řádek, potravina je už vybraná), a teprve po potvrzení uživatele je `POST /api/ai/apply` provede, všechny najednou nebo žádnou. `GET /api/ai/status` říká, jestli je asistent nastavený, a stránka AI podle toho vypne zadávání. Server si rozhovor neukládá: model dostane posledních 8 zpráv, které klient pošle znovu. Hodnoty, které navrhne, hlídá `AiLimits`: množství jídla 5 až 1500 g a nejvýše 1500 kcal na položku, opakování nejvýše 50, pauza 10 až 300 s, výdrž 10 až 300 s, kardio 5 až 120 min. Co je mimo, se nenavrhne, ale uživateli se řekne proč; stejná čísla dostane i model v instrukcích. Potravina se hledá nejdřív podle českého názvu (základní potraviny z `meal-foods.csv` mají přednost, hit musí název obsahovat) a potom podle anglického, a potravina s hodnotami, které nemohou být pravdivé (kJ v poli kcal, energie, která nesedí k živinám), se přeskočí.
+| Asistent | Odpověď v češtině a návrh úprav plánu nebo jídelníčku. Zápis až po potvrzení |
 
 ### Návrh use casů a jejich design
 
@@ -92,6 +93,7 @@ flowchart TB
   uc5[UC5 Jídelníček]
   uc6[UC6 Statistiky]
   uc7[UC7 Správa účtu]
+  uc8[UC8 AI asistent]
 
   uzivatel --> uc1
   uzivatel --> uc2
@@ -100,10 +102,12 @@ flowchart TB
   uzivatel --> uc5
   uzivatel --> uc6
   uzivatel --> uc7
+  uzivatel --> uc8
   uc3 -.->|potřebuje cíl a vybavení| uc2
   uc4 -.->|potřebuje plán nebo dřívější záznam| uc3
   uc5 -.->|cíl kcal z profilu| uc2
   uc6 -.->|čte záznamy a váhu| uc4
+  uc8 -.->|čte plán, jídla a profil| uc2
 ```
 
 **UC1 Registrace a přihlášení.** Uživatel zadá e-mail, heslo a jméno. Backend heslo uloží jako hash a vrátí JWT. Přihlášení ověří heslo a vydá nový token. Po pěti špatných heslech za sebou se daný e-mail na 15 minut odmítá.
@@ -119,6 +123,8 @@ flowchart TB
 **UC6 Statistiky.** Uživatel zvolí období a vidí počet tréninků, objem, průběh zátěže u cviků se zapsanými sériemi, osobní rekordy a křivku hmotnosti. Hmotnost zapíše na dnešek. Hodnoty se počítají při čtení ze záznamů tréninků a z historie váhy.
 
 **UC7 Správa účtu.** Změna hesla vydá nový token a zneplatní dřívější. Zrušení účtu chce současné heslo, e-mail uvolní k nové registraci a tréninky, jídla i profil v databázi ponechá pod původním id.
+
+**UC8 AI asistent.** Uživatel napíše požadavek běžnou větou, třeba přesunout trénink nebo přidat jídlo. Backend sestaví pokyn z profilu, denního cíle, aktuálního plánu, jídel otevřeného dne a katalogu cviků a potravin a pošle ho modelu Gemini (`gemini-3.5-flash-lite`). Model odpoví česky a může navrhnout nejvýše deset změn: trénink přidat, přesunout nebo smazat, cvik přidat, upravit nebo odebrat, jídlo přidat, nahradit nebo smazat. Nic se neuloží, dokud uživatel návrh nepotvrdí. Potvrzené změny se zapíšou všechny najednou, nebo žádná. Rozhovor se na serveru neukládá. S další zprávou jdou znovu jen posledních osm zpráv z prohlížeče. Bez `GEMINI_API_KEY` je stránka asistenta vypnutá. Hodnoty mimo rozsah se nenavrhnou a uživatel dostane důvod: jídlo 5 až 1500 g a nejvýše 1500 kcal na položku, série nejvýše 10, opakování nejvýše 50, pauza 10 až 300 s, výdrž 10 až 300 s, kardio 5 až 120 minut. Zamčený dnešní trénink asistent nemění. Potravinu vybírá nejdřív podle českého názvu, základní potraviny z katalogu receptů mají přednost, a položku s nevěrohodnými živinami přeskočí.
 
 ## Technický design
 
@@ -139,6 +145,7 @@ Moduly backendu a jejich hranice:
 | `foods` | Vyhledání v Open Food Facts, překlad názvu, cache produktu | `/api/foods` |
 | `meals` | Denní položky jídelníčku a generátor z CSV receptů | `/api/meals` |
 | `nutrition` | Denní cíl kcal, bílkovin, sacharidů a tuků | `/api/nutrition/targets` |
+| `ai` | Návrh změn přes Gemini a jejich provedení po potvrzení | `/api/ai/status`, `/api/ai/chat`, `/api/ai/apply` |
 
 Moduly se na sebe odkazují identifikátorem účtu (`userId`), ne společnou entitou `User`. Výjimkou je položka jídla, která má vazbu na uživatele i na potravinu. Katalog cviků a plán sdílejí jen číselné id cviku, aby synchronizace katalogu mohla cvik odebrat, aniž by rozbila uložené plány.
 
@@ -213,11 +220,14 @@ flowchart TB
     volLt[(volume libretranslate-models)]
   end
 
+  gemini[Gemini API]
+
   browser --> fe
   fe -->|/api| be
   apiClient --> be
   be --> db
   be --> tr
+  be --> gemini
   mysqlClient --> db
   db --> volDb
   tr --> volLt
@@ -245,7 +255,7 @@ Katalog cviků se při prvním startu stáhne z Wgeru a uloží česky. Potravin
 
 ## Implementovaný modul
 
-Spuštěná aplikace pokrývá use casy UC1 až UC7. Obrazovky a to, co v nich jde udělat:
+Spuštěná aplikace pokrývá use casy UC1 až UC8. Obrazovky a to, co v nich jde udělat:
 
 | Obrazovka | Chování |
 |---|---|
@@ -257,13 +267,13 @@ Spuštěná aplikace pokrývá use casy UC1 až UC7. Obrazovky a to, co v nich j
 | Nastavení | Osobní údaje, cíle a vybavení, dieta, změna hesla, zrušení účtu |
 | AI asistent | Chat přes Gemini; navrhuje změny plánu a jídelníčku, provedou se až po potvrzení (vyžaduje `GEMINI_API_KEY`) |
 
-Generování tréninku i jídelníčku běží na backendu z připravených šablon (CSV), ne přes jazykový model. Nutriční hodnoty porce se počítají z údajů na 100 g. Návrh další zátěže se počítá při čtení z dřívějších sérií a neukládá se zvlášť.
+Nový týdenní plán a recepty jídelníčku vznikají na backendu ze šablon v CSV. Gemini je negeneruje, jen navrhuje jejich úpravu. Nutriční hodnoty porce se počítají z údajů na 100 g. Návrh další zátěže se počítá při čtení z dřívějších sérií a neukládá se zvlášť.
 
 ## Prezentace pro business zadavatele
 
 Slidy na hodinu jsou v souboru `prezentace.html`. Otevře se v prohlížeči, šipky posouvají slidy, klávesa F zapne celou obrazovku a klávesa N ukáže poznámky pro řečníka.
 
-Samotná ukázka aplikace běží z vlastního notebooku na lokálním stacku. Předem v kořeni vytvořit `.env` s `MYSQL_ROOT_PASSWORD` a `JWT_SECRET` a spustit:
+Samotná ukázka aplikace běží z vlastního notebooku na lokálním stacku. Předem v kořeni vytvořit `.env` s `MYSQL_ROOT_PASSWORD`, `JWT_SECRET` a `GEMINI_API_KEY` a spustit:
 
 ```sh
 docker compose up --build
@@ -277,6 +287,6 @@ Doporučený průběh ukázky:
 2. V nastavení vyplnit osobní údaje, cíl, vybavení a stravovací omezení. Na jídelníčku pak ukázat spočítaný denní cíl.
 3. Na trénincích vygenerovat plán a otevřít jeden den. Cvik odškrtnout a zapsat sérii, aby bylo vidět zamčení dne a návrh zátěže.
 4. Na jídelníčku vygenerovat den z předvolby a přidat jednu potravinu vyhledáním.
-5. Na statistikách zapsat dnešní hmotnost a ukázat trénink, který v ukázce vznikl.
+5. Asistentovi napsat úpravu, ukázat návrh a teprve potom ho potvrdit. Na statistikách zapsat dnešní hmotnost.
 
 Zadavatel vidí jeden účet, ve kterém drží plán cvičení, jídelníček i postup. Technický detail endpointů zůstává v `Backend/README.md`.

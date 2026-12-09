@@ -4,7 +4,7 @@
 
 - `Backend/` is the Java 25 / Spring Boot REST API. Controllers expose endpoints under `/api/`; MySQL persistence uses Spring Data JPA.
 - `front/` is the React 19 + TypeScript frontend built with Vite 8 and Tailwind CSS 4.
-- The frontend is a React prototype; its meal planner uses the authenticated backend API for Open Food Facts search, locally translated Czech food names, cached product details, and per-user meal entries.
+- The frontend uses the authenticated backend API for training plans, Open Food Facts search, locally translated Czech food names, cached product details, per-user meal entries, and the Gemini assistant. The assistant only proposes changes; they are stored after the user confirms them. Weekly plans and meal presets still come from CSV templates.
 
 ## Run the full stack
 
