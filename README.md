@@ -1,6 +1,12 @@
 # MOIS
 Skupinový projekt do předmětu MOIS
 
+# Team
+Lukáš Janovský - Manažer týmu, frontend
+Lukáš Zábrodský - Tréning, statistiky
+Jan Jírek - Jídelníček, nastavení
+David Špringer - prezentování, AI
+
 # Zadání
 FitPlanner – Inteligentní plánovač tréninku a jídelníčku
 
@@ -27,6 +33,8 @@ Compose spustí MySQL, lokální překladač LibreTranslate, Spring Boot backend
 Ve frontendu se lze zaregistrovat nebo přihlásit. Potraviny se vyhledávají přes Open Food Facts a zobrazují se s českým názvem, pokud je dostupný; jinak ho překládá lokální LibreTranslate. Nutriční detaily se při prvním použití uloží do databáze; jídla se ukládají k účtu a konkrétnímu dni. Nutriční hodnoty porce se počítají z údajů potraviny na 100 g.
 
 # Linky
+Git:
+https://github.com/1Lukasek/MOIS
 Figma návrh:
 https://www.figma.com/make/EHEOMz447sJQMIj2ZNNPGU/Vocabulary-Learning-App?fullscreen=1&t=EHdvjBqzUAGSGKWv-1
 Chat s botem co udělal zadání:
