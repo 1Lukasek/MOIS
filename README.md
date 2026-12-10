@@ -2,10 +2,10 @@
 Skupinový projekt do předmětu MOIS
 
 # Team
-Lukáš Janovský - Manažer týmu, frontend
-Lukáš Zábrodský - Tréning, statistiky
-Jan Jírek - Jídelníček, nastavení
-David Špringer - prezentování, AI
+- Lukáš Janovský - Manažer týmu, frontend
+- Lukáš Zábrodský - Tréning, statistiky
+- Jan Jírek - Jídelníček, nastavení
+- David Špringer - prezentování, AI
 
 # Zadání
 FitPlanner – Inteligentní plánovač tréninku a jídelníčku
