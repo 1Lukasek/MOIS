@@ -132,7 +132,7 @@ flowchart TB
 
 Aplikace je rozdělená na statický frontend a REST backend. Frontend je jednostránková aplikace v Reactu 19 a TypeScriptu (Vite, Tailwind CSS 4). Po přihlášení drží JWT a posílá ho jako `Authorization: Bearer`. Stránky jsou Přehled, Tréninky, Jídelníček, Statistiky, AI asistent a Nastavení. Stav tréninku a jídelníčku se nenačítá dopředu pro celou aplikaci. Každá stránka si bere data, když je otevřená.
 
-Backend je Java 25 / Spring Boot. Všechny cesty kromě `/api/auth/**` vyžadují platný JWT. Kontrola tokenu porovnává claim `ver` s `users.token_version`, takže změna hesla odhlásí ostatní zařízení. Vstupní data validují controllery, obchodní pravidla jsou ve službách a persistence ve Spring Data JPA.
+Backend je modulární monolit v Javě 25 / Spring Boot: jedna aplikace nad jednou databází MySQL, uvnitř rozdělená do balíčků podle domény (`cz.fitplanner.<modul>`). Všechny cesty kromě `/api/auth/**` vyžadují platný JWT. Kontrola tokenu porovnává claim `ver` s `users.token_version`, takže změna hesla odhlásí ostatní zařízení. Vstupní data validují controllery, obchodní pravidla jsou ve službách a persistence ve Spring Data JPA.
 
 Moduly backendu a jejich hranice:
 
@@ -149,11 +149,107 @@ Moduly backendu a jejich hranice:
 
 Moduly se na sebe odkazují identifikátorem účtu (`userId`), ne společnou entitou `User`. Výjimkou je položka jídla, která má vazbu na uživatele i na potravinu. Katalog cviků a plán sdílejí jen číselné id cviku, aby synchronizace katalogu mohla cvik odebrat, aniž by rozbila uložené plány.
 
+```mermaid
+flowchart LR
+  fe[Frontend React]
+
+  subgraph be [Backend Spring Boot, modulární monolit]
+    auth[auth]
+    ai[ai]
+    subgraph domena [Doménové moduly]
+      training[training]
+      profile[profile]
+      exercises[exercises]
+      meals[meals]
+      nutrition[nutrition]
+      foods[foods]
+    end
+  end
+
+  db[(MySQL)]
+  wger[Wger API]
+  off[Open Food Facts]
+  lt[LibreTranslate]
+  gemini[Gemini API]
+
+  fe -->|REST /api, JWT| be
+  be --> db
+  ai --> domena
+  training --> exercises
+  training --> profile
+  profile --> exercises
+  profile --> foods
+  meals --> profile
+  meals --> nutrition
+  nutrition --> profile
+  meals <--> foods
+  exercises --> wger
+  foods --> off
+  foods --> lt
+  ai --> gemini
+```
+
+Šipka znamená, že modul používá třídy jiného modulu. Modul `ai` používá všechny doménové moduly. Moduly s daty uživatele berou z `auth` id přihlášeného uživatele a všechny používají `common` (jednotný tvar chyb API). Každou externí službu volá jen jeden modul.
+
 Detail endpointů je v `Backend/README.md`.
 
 ### Datový model
 
-Schéma vytváří Hibernate (`ddl-auto=update`) při startu. Záznamy tréninků a plánů se při smazání v aplikaci fyzicky nemažou: plán dostane stav `ARCHIVED` a podle sloupců `ended_at`, `saved_at` a `deleted_at` se pozná, jestli skončil, je uložený jako šablona, nebo ho uživatel smazal. Stejný princip mají smazané tréninkové dny a cviky (`deleted_at`).
+**Doménový model.** Pojmy, se kterými aplikace pracuje, a jejich vztahy bez databázových detailů. Plné čáry jsou uložené vazby, přerušované jsou hodnoty, které se jen počítají.
+
+```mermaid
+flowchart LR
+  ucet[Uživatel]
+  profil[Profil]
+  vazeni[Vážení]
+  plan[Tréninkový plán]
+  den[Trénink v týdnu]
+  predpis[Cvik v plánu]
+  cvik[Cvik z katalogu]
+  zaznam[Odcvičený den]
+  cvikDne[Cvik dne]
+  serie[Série]
+  porce[Porce v jídelníčku]
+  potravina[Potravina]
+  cil([Denní nutriční cíl])
+  statistiky([Statistiky, rekordy, návrh zátěže])
+
+  ucet -->|1 : 1| profil
+  ucet -->|1 : N| vazeni
+  ucet -->|1 : N| plan
+  plan -->|1 : N| den
+  den -->|1 : N| predpis
+  predpis -->|N : 1| cvik
+  ucet -->|1 : N| zaznam
+  zaznam -->|1 : N| cvikDne
+  cvikDne -->|1 : N| serie
+  cvikDne -.->|kopie| predpis
+  ucet -->|1 : N| porce
+  porce -->|N : 1| potravina
+  profil -.-> cil
+  zaznam -.-> statistiky
+  vazeni -.-> statistiky
+```
+
+| Pojem | Význam | Kde je uložený |
+|---|---|---|
+| Uživatel | Účet: e-mail, heslo, jméno | `users` |
+| Profil | Osobní údaje, cíle, vybavení a stravovací omezení | `user_profile`, `profile_*` |
+| Vážení | Hmotnost k datu, nejvýš jedno za den | `weight_entry` |
+| Tréninkový plán | Týdenní rozpis, aktivní je vždy jen jeden | `training_plan` |
+| Trénink v týdnu | Den v týdnu, název, zaměření | `plan_day` |
+| Cvik v plánu | Série, opakování nebo čas, pauza | `plan_exercise` |
+| Cvik z katalogu | Cvik z Wgeru se svaly a vybavením | `exercise` |
+| Odcvičený den | Kopie tréninku z plánu, vzniká prvním odškrtnutím | `workout_session` |
+| Cvik dne, Série | Odškrtnutí, námaha, opakování a váha | `session_exercise`, `session_set` |
+| Porce v jídelníčku | Potravina v den: typ jídla, čas, gramy | `planned_meal` |
+| Potravina | Živiny na 100 g a alergeny | `food` |
+| Denní nutriční cíl | Kcal a makroživiny z profilu | počítá se při čtení |
+| Statistiky, rekordy, návrh zátěže | Výsledky ze záznamů a vážení | počítají se při čtení |
+| Šablony plánů a recepty | Data aplikace, uživatel je nemění | CSV v `Backend/src/main/resources` |
+| Návrh AI asistenta | Změny čekající na potvrzení | jen v prohlížeči |
+
+**Tabulky.** Schéma vytváří Hibernate (`ddl-auto=update`) při startu. Záznamy tréninků a plánů se při smazání v aplikaci fyzicky nemažou: plán dostane stav `ARCHIVED` a podle sloupců `ended_at`, `saved_at` a `deleted_at` se pozná, jestli skončil, je uložený jako šablona, nebo ho uživatel smazal. Stejný princip mají smazané tréninkové dny a cviky (`deleted_at`).
 
 ```mermaid
 erDiagram
@@ -176,6 +272,7 @@ erDiagram
   session_exercise ||--|{ session_set : série
 
   exercise }o--o{ muscle : exercise_muscle
+  exercise }o--o{ muscle : exercise_muscle_secondary
   exercise }o--o{ equipment : exercise_equipment
   exercise }o--|| exercise_category : kategorie
 
@@ -190,7 +287,7 @@ Význam hlavních tabulek:
 | `users` | E-mail, hash hesla, jméno, `token_version`, `deleted_at` |
 | `user_profile` | Údaje, cíl, úroveň, vybavení, dieta. Primární klíč je id účtu |
 | `weight_entry` | Jedna hmotnost na uživatele a den |
-| `exercise`, `muscle`, `equipment`, `exercise_category` | Katalog z Wgeru. Id cviku je id z Wgeru |
+| `exercise`, `muscle`, `equipment`, `exercise_category` | Katalog z Wgeru. Id cviku je id z Wgeru. Cvik má hlavní svaly (`exercise_muscle`) a vedlejší svaly (`exercise_muscle_secondary`) |
 | `training_plan` | Týdenní plán, zdroj `GENERATED` nebo `MANUAL`, stav `ACTIVE` nebo `ARCHIVED` |
 | `plan_day` | Trénink v den v týdnu (1 = pondělí), název, odhad minut |
 | `plan_exercise` | Cvik v plánu: série, rozsah opakování nebo čas, pauza, role |
@@ -220,7 +317,11 @@ flowchart TB
     volLt[(volume libretranslate-models)]
   end
 
-  gemini[Gemini API]
+  subgraph internet [Externí služby]
+    gemini[Gemini API]
+    off[Open Food Facts API]
+    wger[Wger API]
+  end
 
   browser --> fe
   fe -->|/api| be
@@ -228,6 +329,8 @@ flowchart TB
   be --> db
   be --> tr
   be --> gemini
+  be --> off
+  be --> wger
   mysqlClient --> db
   db --> volDb
   tr --> volLt
@@ -239,6 +342,8 @@ flowchart TB
 | `backend` | build z `Backend/` | 8080 | REST API |
 | `db` | `mysql:8`, databáze `fitplanner` | 3307 → 3306 | Persistence |
 | `translator` | `libretranslate/libretranslate` | jen uvnitř sítě | Překlad názvů potravin, jazyky `en,cs,de,pl,sk,fr,es,it` |
+
+Backend potřebuje odchozí přístup na internet: `https://wger.de/api/v2` (katalog cviků), `https://search.openfoodfacts.org` a `https://world.openfoodfacts.org` (vyhledání a detail potravin) a Gemini API (asistent). LibreTranslate si při prvním startu stáhne jazykové modely.
 
 Backend startuje až po healthchecku databáze a překladače. Data MySQL zůstávají ve volume `db-data`, stažené překladové modely ve volume `libretranslate-models`. `docker compose down` je nesmaže. Smaže je `docker compose down -v`.
 
@@ -260,7 +365,7 @@ Spuštěná aplikace pokrývá use casy UC1 až UC8. Obrazovky a to, co v nich j
 | Obrazovka | Chování |
 |---|---|
 | Přihlášení | Registrace a přihlášení, token se drží v prohlížeči |
-| Přehled | Dnešní trénink, postup týdne, součet jídel proti dennímu cíli |
+| Přehled | Pozdrav se jménem, dnešní trénink, postup týdne, aktuální hmotnost a změna od minulého vážení, součet jídel proti dennímu cíli |
 | Tréninky | Aktuální plán, úpravy dnů a cviků, odškrtávání, zápis sérií, zámek dne, knihovna plánů, historie |
 | Jídelníček | Denní cíl, generátor z předvoleb, vyhledání potraviny, přidání a smazání porce |
 | Statistiky | Tréninky, silový progres, rekordy, zápis a křivka hmotnosti |
